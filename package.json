@@ -1,0 +1,24 @@
+{
+  "name": "acompanhamento-obras-v2",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Painel de Acompanhamento de Obras V2",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "validar": "node validar_etapa_final.js",
+    "smoke": "node validar_smoke.js",
+    "estabilizar": "node validar_estabilizacao.js",
+    "funcional": "node validar_funcional.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.112.3",
+    "dotenv": "^17.4.2",
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
