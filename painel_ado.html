@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ADO — Acompanhamento de Obra</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="vendor/supabase.js"></script>
 <style>
 /* ADO — visual do modelo antigo (fundo fotográfico, menu lateral com logo, abas em pílulas).
    Lógica do painel novo preservada. */
@@ -396,6 +396,97 @@ td{border-color:rgba(119,158,187,.18)}
   body.pm-print-tasks .pm-toolbar,body.pm-print-tasks .pm-actions,body.pm-print-tasks .pm-note,body.pm-print-gantt .pm-toolbar,body.pm-print-gantt .pm-actions,body.pm-print-gantt .pm-note{display:none!important}
 }
 .pm-gantt-bar.critical{box-shadow:0 0 0 1px rgba(248,113,113,.45)}
+
+/* ===== Plano Mestre — tabela + Gantt integrados (grafite) ===== */
+.shell.pm-solid{background:#14171c}.shell.pm-solid::before,.shell.pm-solid::after{display:none}
+.shell.pm-solid .drawer{background:#101318;box-shadow:none}
+.shell.pm-solid .drawer-logo{height:128px}
+.shell.pm-solid .drawer-btn{height:46px;font-size:14px}
+.shell.pm-solid .drawer-btn.active{background:#176fe5;box-shadow:none}
+.shell.pm-solid .panel-header{min-height:50px;padding:7px 18px;background:#171b21;backdrop-filter:none;border-bottom:1px solid #262c35}
+.shell.pm-solid .panel-title h1{font-size:17px;margin:0}.shell.pm-solid .panel-title p,.shell.pm-solid .eyebrow{display:none}
+.shell.pm-solid .module-tabs{padding:6px 18px;background:#171b21;backdrop-filter:none;border-bottom:1px solid #262c35}
+.shell.pm-solid .mtab{background:#1e232b;border-color:#2b323d;min-height:32px;padding:5px 10px;font-size:12.5px;white-space:nowrap;flex:none}
+.shell.pm-solid .module-tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.shell.pm-solid .module-group{flex-wrap:nowrap}
+.shell.pm-solid #view{overflow:hidden;display:flex;flex-direction:column;padding:12px 18px;background:#14171c}
+.shell.pm-solid #view>.pmx{max-width:none;width:100%;margin:0;flex:1;min-height:0}
+.pmx{--p-bg:#14171c;--p-s1:#1a1e25;--p-s2:#20252d;--p-ln:#2a303a;--p-tx:#e8ebf0;--p-mu:#9aa4b2;--p-ac:#4d9bff;--ease:cubic-bezier(.23,1,.32,1);display:flex;flex-direction:column;gap:10px;color:var(--p-tx);font-variant-numeric:tabular-nums}
+.pmx button:focus-visible,.pmx input:focus-visible,.pmx select:focus-visible{outline:2px solid #6aa7ff;outline-offset:1px}
+.pmx-stats{display:flex;gap:6px 26px;flex-wrap:wrap;align-items:center;padding:0 2px}.pmx-stats .st{display:flex;align-items:baseline;gap:8px}.pmx-stats span:first-child{font-size:11.5px;color:var(--p-mu)}.pmx-stats b{font-size:18px;font-weight:700}.pmx-stats .st>span:last-child:not(:first-child){align-self:center}
+.over{color:#f0616d}
+.pmx-tb{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 10px;background:var(--p-s1);border:1px solid var(--p-ln);border-radius:10px}
+.pmx-tb .grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.pmx-tb .grp+.grp{padding-left:14px;border-left:1px solid var(--p-ln)}
+.pmx-tb button,.pmx-tb input,.pmx-tb select{height:32px;font-size:12.5px;border-radius:8px}.pmx-tb button{padding:0 12px;font-weight:600;transition:background-color .15s ease,transform .12s var(--ease)}.pmx-tb button:active,.pmx-act button:active{transform:scale(.97)}
+.pmx-tb input[type=search]{width:250px;padding:0 10px}.pmx-tb select{padding:0 8px}
+.pmx-tb button[aria-pressed=true]{background:#2c3440;color:#fff}
+.pmx-seg{display:inline-flex;background:#12151a;border:1px solid var(--p-ln);border-radius:9px;padding:2px}.pmx-seg button{height:26px!important;background:transparent;color:var(--p-mu);border:0;border-radius:7px}.pmx-seg button[aria-pressed=true]{background:#2f3743;color:#fff}
+.pmx-scroll{flex:1;min-height:300px;overflow:auto;background:var(--p-s1);border:1px solid var(--p-ln);border-radius:12px;position:relative;scrollbar-color:#3a4350 transparent}
+.pmx-grid{--lcols:54px 250px 70px 52px 78px;--lw:504px;position:relative;min-width:100%}
+.pmx-grid.det{--lcols:54px 250px 70px 52px 78px 110px 92px 132px;--lw:838px}
+.pmx-head{position:sticky;top:0;z-index:6;display:grid;grid-template-columns:var(--lw) auto;height:54px;background:var(--p-s2);border-bottom:1px solid #353d49}
+.pmx-l{position:sticky;left:0;z-index:4;display:grid;grid-template-columns:var(--lcols);align-items:center;width:var(--lw);background:var(--p-s1);border-right:1px solid #353d49;min-width:0}
+.pmx-l>*{padding:0 8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pmx-hl{background:var(--p-s2);z-index:7;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--p-mu);font-weight:700;height:100%}
+.pmx-grid:not(.det) .c-det{display:none}
+.pmx-axis{position:relative;height:54px}.pmx-axis .t1,.pmx-axis .t2{position:relative;height:27px}.pmx-axis .t1{border-bottom:1px solid var(--p-ln)}
+.pmx-axis span{position:absolute;top:0;height:100%;display:flex;align-items:center;padding-left:7px;border-left:1px solid var(--p-ln);font-size:10.5px;color:var(--p-mu);white-space:nowrap;overflow:hidden}.pmx-axis .t1 span{font-weight:700;color:var(--p-tx);text-transform:capitalize;justify-content:center}.pmx-axis .t2 span.we{color:#6b7482}
+.pmx-axis .tl{position:absolute;top:4px;transform:translateX(-50%);font-size:9.5px;font-weight:800;font-style:normal;line-height:18px;background:#ff8a3d;color:#1c1204;padding:0 7px;border-radius:5px;z-index:3}
+.pmx-body{position:relative}.pmx-lines{position:absolute;top:0;bottom:0;left:var(--lw);pointer-events:none;background-image:linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px)}.pmx-lines i{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.12)}
+.pmx-today{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:#ff8a3d;z-index:2;pointer-events:none}
+.pmx-dep{position:absolute;top:0;left:var(--lw);pointer-events:none;z-index:2;overflow:visible}.pmx-dep path{fill:none;stroke:#7f8a9a;stroke-width:1.2;opacity:.85}.pmx-dep path.crit{stroke:#f0616d}
+.pmx-row{display:grid;grid-template-columns:var(--lw) auto;height:38px;border-bottom:1px solid var(--p-ln)}.pmx-row .pmx-l,.pmx-row .pmx-r{transition:background-color .12s ease}
+.pmx-row.g .pmx-l{background:#1d222a}.pmx-row.g .pmx-name{font-weight:700}
+@media(hover:hover){.pmx-row:hover .pmx-l,.pmx-row:hover .pmx-r{background:#232a33}.pmx-name:hover{text-decoration:underline}.pmx-b:hover{filter:brightness(1.18)}.pmx-act button:hover{background:#2f3743}}
+.pmx-r{position:relative;height:38px}
+.c-nm{display:flex;align-items:center;gap:6px;min-width:0}.pmx-sp{width:18px;flex:none;padding:0}
+.pmx-name{all:unset;cursor:pointer;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.pmx-name:focus-visible{outline:2px solid #6aa7ff;border-radius:4px}
+.c-wbs{color:var(--p-mu);font-size:12px}.c-ini,.c-dur{font-size:12px;color:#c5ccd6}.c-nm small{color:var(--p-mu);font-size:11px;flex:none}
+.pmx-chev{width:18px;height:22px;padding:0;background:transparent;border:0;border-radius:5px;color:var(--p-mu);flex:none;display:grid;place-items:center}.pmx-chev::before{content:"";border:4px solid transparent;border-left:6px solid currentColor;border-right:0;transition:transform .16s var(--ease)}.pmx-chev.open::before{transform:rotate(90deg)}
+.pmx-ty{width:8px;height:8px;border-radius:2px;flex:none;background:#8b97a8;padding:0}.pmx-ty.subfase{background:#64748b}.pmx-ty.tarefa{border-radius:50%;background:#5aa9ff}.pmx-ty.marco{transform:rotate(45deg);background:#b377ff}
+.pmx-cc{width:7px;height:7px;border-radius:50%;background:#f0616d;flex:none;padding:0!important}
+.c-pg{display:flex;align-items:center;gap:6px}.pmx-pbar{flex:1;height:5px;border-radius:9px;background:#2a313b;overflow:hidden;display:block}.pmx-pbar i{display:block;height:100%;background:var(--p-ac)}.c-pg b{font-size:11px;min-width:32px;text-align:right}
+.c-cost small{color:var(--p-mu);font-size:11px}
+.plan{--c:#5aa9ff}.run{--c:#f5a524}.done{--c:#34c47c}.late{--c:#f0616d}.ms{--c:#b377ff}
+.pmx-chip{font-style:normal;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(127,138,154,.2);background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--c)}
+.pmx-act{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:flex;gap:2px;padding:2px;background:var(--p-s2);border:1px solid var(--p-ln);border-radius:8px;opacity:0;transition:opacity .12s ease;overflow:visible!important}
+.pmx-act{visibility:hidden;pointer-events:none}
+.pmx-row:focus-within .pmx-act{opacity:1;visibility:visible;pointer-events:auto}
+@media(hover:hover){.pmx-row:hover .pmx-act{opacity:1;visibility:visible;pointer-events:auto}}
+@media(hover:none){.pmx-row:focus-within .pmx-l{z-index:8}.pmx-row:focus-within .pmx-act{top:100%;transform:none;z-index:9}}
+.pmx-act button{width:26px;height:26px;padding:0;background:transparent;border:0;border-radius:6px;color:var(--p-tx);font-size:13px;line-height:1}
+.pmx-act button svg{display:block;width:16px;height:16px;margin:auto;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pmx-b{position:absolute;top:8px;height:22px;border-radius:6px;background:var(--c);background:color-mix(in srgb,var(--c) 28%,#1f242c);border:1px solid var(--c);overflow:hidden;cursor:pointer;transition:filter .12s ease}.pmx-b i{position:absolute;left:0;top:0;bottom:0;background:var(--c)}
+.pmx-b span{position:relative;display:block;padding:0 8px;line-height:20px;font-size:11.5px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 1px rgba(0,0,0,.55)}.pmx-b.crit{outline:1px solid rgba(240,97,109,.85);outline-offset:1px}
+.pmx-g{position:absolute;top:13px;height:10px;border-radius:3px;background:var(--c,#8b97a8);background:color-mix(in srgb,var(--c,#8b97a8) 32%,#1f242c);cursor:pointer}.pmx-g i{display:block;height:100%;border-radius:3px;background:var(--c,#8b97a8)}
+.pmx-g::before,.pmx-g::after{content:"";position:absolute;top:8px;border:4px solid transparent;border-top:5px solid var(--c,#8b97a8)}.pmx-g::before{left:0}.pmx-g::after{right:0}
+.pmx-ms{position:absolute;top:11px;width:14px;height:14px;margin-left:-7px;transform:rotate(45deg);background:var(--c);border-radius:2px;cursor:pointer}.pmx-lab{position:absolute;top:10px;line-height:18px;font-size:11.5px;color:var(--p-mu);white-space:nowrap}
+.pmx-base{position:absolute;top:32px;height:3px;border-radius:2px;background:rgba(255,255,255,.3)}
+.pmx-row.pm-dragging{opacity:.45}.pmx-row.pm-drop-target .pmx-l,.pmx-row.pm-drop-target .pmx-r{box-shadow:inset 0 2px 0 var(--p-ac)}.pmx-row[draggable=true]{cursor:default}
+.pmx-none{padding:34px;text-align:center;color:var(--p-mu);position:sticky;left:0;width:min(100%,640px)}
+.pmx-legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:11px;color:var(--p-mu);align-items:center}.pmx-legend span{display:inline-flex;gap:6px;align-items:center}.pmx-hint{margin-left:auto}
+.pmx-dot{width:10px;height:10px;border-radius:3px;background:var(--c);display:inline-block}.pmx-dot.crit{background:transparent;border:1px solid #f0616d}.pmx-dot.base{height:3px;background:rgba(255,255,255,.35)}
+.pmx-empty{margin:auto;max-width:560px;text-align:center;padding:36px 30px;background:var(--p-s1);border:1px solid var(--p-ln);border-radius:16px;position:relative;overflow:hidden}
+.pmx-empty h2{margin:14px 0 6px;font-size:21px}.pmx-empty p{margin:0 auto 14px;max-width:440px;color:var(--p-mu);line-height:1.5}.pmx-empty ol{text-align:left;margin:0 auto 20px;padding-left:18px;max-width:440px;color:#c5ccd6;line-height:1.55}.pmx-empty .ok{height:38px;padding:0 20px;font-weight:700;transition:transform .12s var(--ease)}.pmx-empty .ok:active{transform:scale(.97)}
+.pmx-ghost{position:relative;height:42px;margin-top:22px;opacity:.28;border-top:1px dashed var(--p-ln)}.pmx-ghost i{position:absolute;height:8px;border-radius:5px;background:#5aa9ff}.pmx-ghost i:nth-child(1){top:8px}.pmx-ghost i:nth-child(2){top:20px;background:#34c47c}.pmx-ghost i:nth-child(3){top:32px;background:#f5a524}
+@media(prefers-reduced-motion:reduce){.pmx *{transition:none!important}}
+@media(max-width:900px){.drawer:not(.open){visibility:hidden}.drawer.open{visibility:visible}.shell.pm-solid .panel-header .act{width:100%}.shell.pm-solid .panel-header .menu-btn{flex:none}}
+@media(max-width:900px){.pmx-tb button[data-a=pmDetails]{display:none}}
+@media(max-width:900px){.shell.pm-solid .panel-header{gap:8px;padding:6px 10px}.shell.pm-solid .panel-header .act .ok,.shell.pm-solid .panel-header .act .sec2{display:none}.shell.pm-solid .panel-header .act select{min-width:0;width:100%}.shell.pm-solid .panel-title{margin-right:0}.shell.pm-solid .module-tabs{padding:6px 10px}.pmx-tb{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}.pmx-tb .grp{flex:none;flex-wrap:nowrap}.pmx-tb input[type=search]{width:170px!important}.pmx-stats .st:nth-child(2),.pmx-stats .st:nth-child(6){display:none}.pmx-stats b{font-size:15px}.shell.pm-solid #view{overflow:visible;display:block;padding:10px}.pmx-scroll{height:72vh;flex:none}.pmx-grid,.pmx-grid.det{--lcols:48px 168px 64px;--lw:280px}.pmx-grid .c-ini,.pmx-grid .c-dur,.pmx-grid .c-det{display:none!important}.pmx-tb .grp+.grp{border-left:0;padding-left:0}.pmx-hint{display:none}.pmx-stats{gap:6px 16px}}
+@media print{
+  @page{size:A4 landscape;margin:8mm}
+  body.pm-print-tasks .pmx,body.pm-print-gantt .pmx{--p-bg:#fff;--p-s1:#fff;--p-s2:#f1f3f6;--p-ln:#cfd4dc;--p-tx:#111;--p-mu:#444;color:#111}
+  body.pm-print-tasks .pmx-tb,body.pm-print-gantt .pmx-tb,body.pm-print-tasks .pmx-act,body.pm-print-gantt .pmx-act,body.pm-print-tasks .pmx-legend,body.pm-print-gantt .pmx-legend,body.pm-print-tasks .pmx-chev,body.pm-print-gantt .pmx-chev{display:none!important}
+  body.pm-print-tasks .pmx-scroll,body.pm-print-gantt .pmx-scroll{height:auto!important;overflow:visible!important;border:0;background:#fff}
+  body.pm-print-tasks .pmx-head,body.pm-print-gantt .pmx-head,body.pm-print-tasks .pmx-l,body.pm-print-gantt .pmx-l{position:static!important;background:#fff}
+  body.pm-print-tasks .pmx-hl,body.pm-print-gantt .pmx-hl{background:#f1f3f6}body.pm-print-tasks .pmx-axis,body.pm-print-gantt .pmx-axis{background:#f1f3f6}
+  body.pm-print-tasks .pmx-r,body.pm-print-tasks .pmx-axis,body.pm-print-tasks .pmx-lines,body.pm-print-tasks .pmx-today,body.pm-print-tasks .pmx-dep{display:none!important}
+  body.pm-print-tasks .pmx-grid{width:100%!important;--lcols:56px minmax(0,1fr) 70px 50px 80px 120px 90px 120px}body.pm-print-tasks .pmx-grid .c-det{display:block!important}
+  body.pm-print-tasks .pmx-row,body.pm-print-tasks .pmx-head{grid-template-columns:1fr}body.pm-print-tasks .pmx-l{width:100%;border:0}
+  body.pm-print-tasks .pmx-name,body.pm-print-tasks .c-nm{white-space:normal}
+  body.pm-print-gantt .pmx-grid{zoom:var(--pmx-zoom,1)}
+  body.pm-print-tasks .pmx-pbar i,body.pm-print-gantt .pmx-b,body.pm-print-gantt .pmx-b i,body.pm-print-gantt .pmx-g,body.pm-print-gantt .pmx-g i,body.pm-print-gantt .pmx-ms,body.pm-print-tasks .pmx-chip,.pmx-pbar i,.pmx-today,.pmx-axis .tl{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  body.pm-print-gantt .pmx-b span{color:#111;text-shadow:none}body.pm-print-tasks .pmx-stats,body.pm-print-gantt .pmx-stats{color:#111}
+}
 </style>
 </head><body>
 <div class="shell" id="shell">
@@ -410,7 +501,7 @@ td{border-color:rgba(119,158,187,.18)}
     <button class="drawer-btn" id="btnPlanoMestre" data-a="tab" data-id="planoMestre" type="button"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h5M7 12h8M7 16h4M16 8h1M18 12h1M15 16h3"/></svg><span>Plano Mestre da Obra</span></button>
   </nav>
   <div class="drawer-bottom">
-    <div class="version">Versão 1.1.0 • Medições & Custos</div>
+    <div class="version">Versão 2.1.0 • Plano Mestre integrado</div>
     <div class="status-box"><div class="status-row"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg><span id="tSb">Verificando...</span><b id="dSb"></b></div></div>
   </div>
 </aside>
@@ -430,14 +521,14 @@ const today=()=>new Date().toISOString().slice(0,10),uid=()=>crypto.randomUUID()
 const T=['obras','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas'];const OPT=['lancamentos_instalacao','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto'];
 let sb=null;const K={u:localStorage.getItem('ado_sb_url')||'',k:localStorage.getItem('ado_sb_key')||''};
 if(K.u&&K.k&&window.supabase)sb=supabase.createClient(K.u,K.k);
-const S={db:Object.fromEntries(T.map(t=>[t,[]])),obra:localStorage.getItem('ado_obra')||'',tab:decodeURIComponent(location.hash.slice(1))||'dashboard',sub:'fem',q:'',period:'mensal',cols:{dim:true,fem:true,fab:true,inst:true},med:{id:localStorage.getItem('ado_medicao_id')||'',q:''}};
+const S={db:Object.fromEntries(T.map(t=>[t,[]])),obra:localStorage.getItem('ado_obra')||'',tab:decodeURIComponent(location.hash.slice(1))||((K.u&&K.k)||localStorage.getItem('ado_local')?'dashboard':'config'),sub:'fem',q:'',period:'mensal',cols:{dim:true,fem:true,fab:true,inst:true},med:{id:localStorage.getItem('ado_medicao_id')||'',q:''}};
 const TITLES={dashboard:['Painel Geral de Produção','Visão consolidada do acompanhamento da obra.'],producao:['Produção e Instalação','Itens, tipologias, quantitativos e acompanhamento físico.'],liberacao:['Avanço de Liberação','Liberação, fabricação e instalação.'],medicoes:['Boletim de Medição','Medições e acompanhamento financeiro.'],recebimento:['Recebimento de Materiais','Entradas e controle dos materiais recebidos.'],custos:['Centro de Custos','Lançamentos e custos da obra.'],colaboradores:['Colaboradores','Equipe e vínculos das obras.'],agenda:['Agenda de Obras','Visitas, entregas, medições e compromissos das obras.'],diarioObra:['Diário de Obra','Registro diário de serviços, ocorrências, condições climáticas e relatório fotográfico.'],planoMestre:['Plano Mestre da Obra','EAP, fases, tarefas, marcos, dependências e cronograma Gantt.'],pagamento:['Pagamento de Produção','Lançamentos por m² instalado, resumo por colaborador e valores pagos.'],graficos:['Gráficos & Relatórios','Indicadores e relatórios.'],config:['Configurações','Supabase, backup e dados.']};
 const NAV=[['sec','Módulos'],['dashboard','🏠 Painel Geral de Produção'],['producao','▦ Produção e Instalação'],['liberacao','🔓 Avanço de Liberação'],['medicoes','💲 Boletim de Medição'],['recebimento','📦 Recebimento de Materiais'],['custos','🧾 Centro de Custos'],['colaboradores','👥 Colaboradores'],['graficos','📊 Gráficos & Relatórios'],['sec','Administração'],['config','⚙ Configurações']];
 
 /* ---------- dados ---------- */
 const local=()=>localStorage.setItem('ado_local',JSON.stringify(S.db));
 async function loadAll(){
-  if(sb){for(const t of T){const{data,error}=await sb.from(t).select('*');if(error){if(OPT.includes(t)){S.db[t]=[];S.warn=(S.warn||'')+t+': '+error.message+'  ';continue}throw new Error(t+': '+error.message)}S.db[t]=data||[];}}
+  if(sb){for(const t of T){const{data,error}=await sb.from(t).select('*');if(error){if(OPT.includes(t)){S.db[t]=[];S.warn=(S.warn||'')+t+': '+error.message+'  ';continue}throw new Error(t+': '+error.message)}S.db[t]=data||[];}await diaryLoadRemote();}
   else{const r=JSON.parse(localStorage.getItem('ado_local')||'{}');T.forEach(t=>S.db[t]=r[t]||[]);}
   hydrateMeasurementMetadata();
   if(!S.db.obras.some(o=>o.id===S.obra))S.obra=S.db.obras[0]?.id||'';
@@ -906,71 +997,94 @@ function pmRolledProgress(t,all){
   const ids=pmDescendantIds(t.id,all);const leaves=all.filter(x=>ids.has(x.id)&&!['fase','subfase'].includes(x.tipo));
   return leaves.length?leaves.reduce((a,x)=>a+Math.max(0,Math.min(100,num(x.percentual))),0)/leaves.length:Math.max(0,Math.min(100,num(t.percentual)));
 }
+/* ---------- Plano Mestre: tabela de atividades e Gantt integrados ---------- */
+const PMX_RH=38,PMX_SC={day:[30,1],week:[12,7],fortnight:[7,15],month:[3.2,30]},PMX_SCN={day:'Dias',week:'Semanas',fortnight:'Quinzenas',month:'Meses'};
+const pmxFmt=d=>d?new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'2-digit'}):'—';
+const pmxMon=d=>new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{month:'short',year:'2-digit'}).replace('.','');
+const pmxBRL=v=>num(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL',maximumFractionDigits:0});
+const pmxCol=()=>{try{return new Set(JSON.parse(localStorage.getItem('ado_pm_col_'+S.obra)||'[]'))}catch{return new Set()}};
+const pmxSaveCol=x=>localStorage.setItem('ado_pm_col_'+S.obra,JSON.stringify([...x]));
+function pmxIcon(name){const paths={edit:'<path d="M4 20h4L20 8l-4-4L4 16v4M14 6l4 4"/>',done:'<path d="M5 12l4 4L19 6"/>',reopen:'<path d="M4 5v5h5M4 10a8 8 0 1 1 1 7"/>',remove:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'};return '<svg viewBox="0 0 24 24" aria-hidden="true">'+paths[name]+'</svg>'}
+function pmxEmpty(){return `<div class="pmx"><div class="pmx-empty"><svg viewBox="0 0 64 48" width="72" height="54" aria-hidden="true"><rect x="2" y="6" width="26" height="7" rx="3.5" fill="#4d9bff"/><rect x="16" y="20" width="30" height="7" rx="3.5" fill="#34c47c"/><rect x="34" y="34" width="26" height="7" rx="3.5" fill="#f5a524"/><path d="M28 9.5h6v14h6M46 23.5h4v14" fill="none" stroke="#7f8a9a" stroke-width="1.5"/></svg>
+  <h2>Monte o plano mestre desta obra</h2><p>A EAP organiza o trabalho em fases, tarefas e marcos. Cada item com datas ganha uma barra no cronograma, alinhada à sua linha na tabela.</p>
+  <ol><li><b>Fase</b> — uma etapa grande, como Fundação ou Instalação de esquadrias.</li><li><b>Tarefas</b> — serviços com início, término e responsável dentro de cada fase.</li><li><b>Marcos</b> — datas-chave, como liberação, medição ou entrega.</li></ol>
+  <button class="ok" data-a="pmNew">+ Cadastrar primeiro item</button><div class="pmx-ghost" aria-hidden="true"><i style="left:4%;width:34%"></i><i style="left:30%;width:40%"></i><i style="left:58%;width:34%"></i></div></div></div>`}
 function vPlanoMestre(){
-  const all=pmForObra(),tree=pmTree(all),flat=tree.filter(t=>!['fase','subfase'].includes(t.tipo));
-  const total=all.length,done=flat.filter(t=>num(t.percentual)>=100).length,late=flat.filter(t=>pmTaskStatus(t)==='Atrasada').length;
-  const avg=flat.length?flat.reduce((s,t)=>s+Math.max(0,Math.min(100,num(t.percentual))),0)/flat.length:0;
-  const critical=pmCriticalIds(all);
-  const dates=all.flatMap(t=>[t.data_inicio,t.data_fim]).filter(Boolean).sort();
-  const min=dates[0]||today(),max=dates[dates.length-1]||today(),span=Math.max(1,pmDateDiff(min,max)+1);
-  const statusClass=s=>s==='Concluída'?'done':s==='Atrasada'?'late':s==='Em andamento'?'run':'plan';
-  const match=(stateQ)=>!stateQ||stateQ.toLowerCase();
-  const q=(S.pmQ||'').trim().toLowerCase(),f=(S.pmFilter||'Todos');
-  const shown=tree.filter(t=>(f==='Todos'||pmTaskStatus(t)===f)&&(!q||`${t.wbs} ${t.codigo} ${t.nome} ${t.responsavel} ${t.observacoes}`.toLowerCase().includes(q)));
-  const label=t=>`${t.wbs}${t.codigo?' • '+t.codigo:''}`;
-  return `<div class="pm-kpis">
-    <div class="pm-kpi"><div class="l">Itens na EAP</div><div class="v">${fmt(total)}</div></div>
-    <div class="pm-kpi"><div class="l">Tarefas / Marcos</div><div class="v">${fmt(flat.length)}</div></div>
-    <div class="pm-kpi"><div class="l">Concluídas</div><div class="v">${fmt(done)}</div></div>
-    <div class="pm-kpi"><div class="l">Atrasadas</div><div class="v">${fmt(late)}</div></div>
-    <div class="pm-kpi"><div class="l">Avanço médio</div><div class="v">${fmt(avg)}%</div></div>
-  </div>
-  <div class="card" id="pmTasksCard">
-    <div class="pm-toolbar" id="pmToolbar">
-      <button class="ok" data-a="pmNew">+ Novo item</button>
-      <input id="pmSearch" placeholder="Buscar WBS, tarefa ou responsável..." value="${esc(S.pmQ||'')}">
-      <select id="pmFilter">${['Todos','Planejada','Em andamento','Concluída','Atrasada','Marco'].map(v=>`<option ${v===f?'selected':''}>${v}</option>`).join('')}</select>
-      <button class="sec2" data-a="pmExport">Exportar CSV</button><button class="sec2" data-a="pmPrintTasks">Imprimir demandas</button><button class="sec2" data-a="pmPrintGantt">Imprimir Gantt</button>
-    </div>
-    <div class="pm-table-wrap"><table class="pm-table">
-      <thead><tr>${['WBS','Item','Início','Término','Responsável','Avanço','Status','Custos (prev./real)','Ações'].map(x=>`<th>${x}</th>`).join('')}</tr></thead>
-      <tbody>${shown.map(t=>{
-        const st=pmTaskStatus(t),children=all.filter(x=>x.pai_id===t.id).length;
-        return `<tr draggable="true" data-pm-drag-id="${esc(t.id)}">
-          <td>${esc(label(t))}${critical.has(t.id)?`<div class="muted">Caminho crítico</div>`:''}${t.linha_base_fim&&t.data_fim&&t.data_fim>t.linha_base_fim?`<div class="muted" style="color:#f87171">Desvio: +${pmDateDiff(t.linha_base_fim,t.data_fim)} dias</div>`:''} </td>
-          <td><div class="pm-task-name"><span class="pm-indent" style="width:${t.nivel*18}px"></span><span class="pm-type">${esc(t.tipo)}</span><b>${esc(t.nome)}</b>${children?`<small class="muted">(${children})</small>`:''}</div>${t.predecessora_id?`<div class="muted">Predecessora: ${esc(all.find(x=>x.id===t.predecessora_id)?.nome||'item removido')}</div>`:''}${t.observacoes?`<div class="muted">${esc(t.observacoes)}</div>`:''}</td>
-          <td>${esc(pmDateLabel(t.data_inicio))}</td><td>${esc(pmDateLabel(t.data_fim))}</td><td>${esc(t.responsavel||'—')}</td>
-          <td><div class="pm-progress"><i style="width:${pmRolledProgress(t,all)}%"></i></div><small>${fmt(pmRolledProgress(t,all))}%</small></td>
-          <td><span class="pm-status ${statusClass(st)}">${esc(st)}</span></td>
-          <td>${pmMoney(t.custo_previsto)} / ${pmMoney(t.custo_real)}</td>
-          <td><div class="pm-actions"><button class="mini" data-a="pmEdit" data-id="${esc(t.id)}">Editar</button><button class="mini" data-a="pmDone" data-id="${esc(t.id)}">${num(t.percentual)>=100?'Reabrir':'Concluir'}</button><button class="danger mini" data-a="pmDelete" data-id="${esc(t.id)}">Excluir</button></div></td>
-        </tr>`;
-      }).join('')||`<tr><td colspan="9" class="empty">Nenhum item cadastrado para esta obra. Use “Novo item” para montar a EAP.</td></tr>`}</tbody>
-    </table></div>
-    <p class="pm-note">Itens são separados por obra. Fases e subfases organizam a EAP; tarefas e marcos compõem os indicadores de progresso. Arraste itens entre irmãos para reordenar e trocar o intervalo de datas da posição; use a cor no cadastro para personalizar as barras. Caminho crítico estimado: ${critical.size} itens. O cálculo considera dependências término–início e dias corridos; a sincronização com a Agenda será uma etapa posterior.</p>
-  </div>
-  <div class="card" id="pmGanttCard">
-    <h3>Gráfico de Gantt</h3>
-    <div class="pm-scale-controls diary-no-print"><label>Escala <select id="pmScale"><option value="day" ${S.pmScale==='day'?'selected':''}>Dias</option><option value="week" ${S.pmScale==='week'?'selected':''}>Semanas</option><option value="fortnight" ${S.pmScale==='fortnight'?'selected':''}>Quinzenas</option><option value="month" ${S.pmScale==='month'?'selected':''}>Meses</option></select></label><span class="muted">Datas acima do cronograma</span></div>
-    ${dates.length?`<div class="pm-gantt"><div class="pm-gantt-head"><b>Atividade / início — término</b><div class="pm-gantt-axis" id="pmGanttAxis" style="--ticks:${Math.max(1,Math.min(16,Math.ceil(span/(S.pmScale==='month'?30:S.pmScale==='fortnight'?15:S.pmScale==='week'?7:1))))}">${(()=>{const step=S.pmScale==='month'?30:S.pmScale==='fortnight'?15:S.pmScale==='week'?7:1,n=Math.max(1,Math.min(16,Math.ceil(span/step)));return Array.from({length:n},(_,i)=>{const d=pmShiftDate(min,Math.round(i*span/n));return `<span>${esc(S.pmScale==='month'?d.slice(0,7):S.pmScale==='week'?'Sem. '+(i+1)+' · '+pmDateLabel(d):S.pmScale==='fortnight'?'Quinz. '+(i+1)+' · '+pmDateLabel(d):pmDateLabel(d))}</span>`}).join('')})()}</div></div>
-      ${tree.filter(t=>t.data_inicio&&t.data_fim).map(t=>{
-        const left=Math.max(0,pmDateDiff(min,t.data_inicio))/span*100;
-        const width=Math.min(100-left,Math.max(1,pmDateDiff(t.data_inicio,t.data_fim)+1)/span*100);
-        const st=pmTaskStatus(t),klass=critical.has(t.id)?'critical':st==='Concluída'?'done':st==='Atrasada'?'late':'';
-        const todayPos=Math.max(0,Math.min(100,pmDateDiff(min,today())/span*100));
-        const barColor=/^#[0-9a-f]{6}$/i.test(t.cor_barra||'')?t.cor_barra:(klass==='done'?'#22c55e':klass==='late'||klass==='critical'?'#dc2626':'#0ea5e9');
-        return `<div class="pm-gantt-row" draggable="true" data-pm-drag-id="${esc(t.id)}"><span class="pm-gantt-label" style="padding-left:${t.nivel*12}px"><span class="pm-gantt-title">${esc(t.wbs)} ${esc(t.nome)}</span><span class="pm-gantt-dates">${esc(pmDateLabel(t.data_inicio))} — ${esc(pmDateLabel(t.data_fim))}</span></span><div class="pm-gantt-track"><i class="pm-gantt-today" style="left:${todayPos}%"></i><span title="${esc(t.nome)} — ${esc(pmDateLabel(t.data_inicio))} a ${esc(pmDateLabel(t.data_fim))}" class="pm-gantt-bar ${klass}" style="left:${left}%;width:${Math.max(.6,width)}%;background:${barColor}"></span></div></div>`;
-      }).join('')}</div>`:`<p class="empty">Cadastre datas para visualizar o cronograma.</p>`}
-  </div>`;
+  const all=pmForObra();if(!all.length)return pmxEmpty();
+  const tree=pmTree(all),flat=tree.filter(t=>!['fase','subfase'].includes(t.tipo)),done=flat.filter(t=>num(t.percentual)>=100).length,late=flat.filter(t=>pmTaskStatus(t)==='Atrasada').length,avg=flat.length?flat.reduce((x,t)=>x+Math.max(0,Math.min(100,num(t.percentual))),0)/flat.length:0,critical=pmCriticalIds(all);
+  const q=(S.pmQ||'').trim().toLowerCase(),f=S.pmFilter||'Todos',byId=new Map(tree.map(t=>[t.id,t])),col=pmxCol(),det=localStorage.getItem('ado_pm_det')==='1',filtering=f!=='Todos'||!!q;
+  const match=t=>(f==='Todos'||pmTaskStatus(t)===f)&&(!q||`${t.wbs} ${t.codigo} ${t.nome} ${t.responsavel} ${t.observacoes}`.toLowerCase().includes(q));
+  const keep=new Set();if(filtering)tree.filter(match).forEach(t=>{for(let c=t;c;c=byId.get(c.pai_id))keep.add(c.id)});
+  const hid=t=>{for(let p=byId.get(t.pai_id);p;p=byId.get(p.pai_id))if(col.has(p.id))return true;return false};
+  const rows=tree.filter(t=>(!filtering||keep.has(t.id))&&(filtering||!hid(t))),idx=new Map(rows.map((t,i)=>[t.id,i]));
+  // calendário
+  const ds=all.flatMap(t=>[t.data_inicio,t.data_fim]).filter(Boolean).sort(),t0=today();
+  let r0=pmShiftDate(ds[0]||t0,-5),r1=pmShiftDate(ds[ds.length-1]||pmShiftDate(t0,50),12);
+  if(t0>r1&&pmDateDiff(r1,t0)<45)r1=pmShiftDate(t0,10);if(t0<r0&&pmDateDiff(t0,r0)<45)r0=pmShiftDate(t0,-5);
+  const days=pmDateDiff(r0,r1)+1,sc=PMX_SC[S.pmScale]?S.pmScale:(days>110?'week':'day'),[ppd,step]=PMX_SC[sc],W=Math.round(days*ppd),X=d=>pmDateDiff(r0,d)*ppd,todayX=t0>=r0&&t0<=r1?X(t0)+ppd/2:null,endAll=pmShiftDate(r1,1);
+  let t1='',t2='',vl='';
+  for(let d=r0;d<endAll;){const[y,m]=d.split('-').map(Number),nx=sc==='month'?`${y+1}-01-01`:(m===12?`${y+1}-01-01`:`${y}-${String(m+1).padStart(2,'0')}-01`),e=nx>endAll?endAll:nx;
+    t1+=`<span style="left:${X(d)}px;width:${pmDateDiff(d,e)*ppd}px">${sc==='month'?y:pmxMon(d)}</span>`;if(d!==r0)vl+=`<i style="left:${X(d)}px"></i>`;d=nx}
+  if(sc==='month'){for(let d=r0;d<endAll;){const[y,m]=d.split('-').map(Number),nx=m===12?`${y+1}-01-01`:`${y}-${String(m+1).padStart(2,'0')}-01`,e=nx>endAll?endAll:nx;t2+=`<span style="left:${X(d)}px;width:${pmDateDiff(d,e)*ppd}px">${new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{month:'short'}).replace('.','')}</span>`;if(d!==r0)vl+=`<i style="left:${X(d)}px"></i>`;d=nx}}
+  else for(let i=0;i*step<days;i++){const d=pmShiftDate(r0,i*step),g=new Date(d+'T12:00:00'),we=sc==='day'&&(g.getDay()===0||g.getDay()===6);t2+=`<span class="${we?'we':''}" style="left:${i*step*ppd}px;width:${step*ppd}px">${sc==='fortnight'?pmDateLabel(d).slice(0,5):String(g.getDate()).padStart(2,'0')}</span>`}
+  const grid=sc==='month'?'':`background-size:${step*ppd}px 100%`;
+  // linhas
+  const brl=v=>pmxBRL(v),sty=t=>/^#[0-9a-f]{6}$/i.test(t.cor_barra||'')?`--c:${t.cor_barra};`:'';
+  const rowHtml=rows.map((t,i)=>{
+    const st=pmTaskStatus(t),grp=['fase','subfase'].includes(t.tipo),mil=t.tipo==='marco',pct=Math.round(pmRolledProgress(t,all)),kids=all.filter(x=>x.pai_id===t.id).length,cc=critical.has(t.id),
+      cls=st==='Concluída'?'done':st==='Atrasada'?'late':st==='Em andamento'?'run':st==='Marco'?'ms':'plan',ini=t.data_inicio,fim=t.data_fim||ini,w=ini?Math.max(1,pmDateDiff(ini,fim)+1)*ppd:0,x=ini?X(ini):0,
+      tip=esc(`${t.nome} · ${pmDateLabel(ini)}${mil?'':' a '+pmDateLabel(fim)} · ${pct}%${t.responsavel?' · '+t.responsavel:''}`),id=esc(t.id);
+    let bar='';
+    if(ini){if(mil)bar=`<i class="pmx-ms ${cls}" data-a="pmEdit" data-id="${id}" title="${tip}" style="left:${x+ppd/2}px;${sty(t)}"></i><span class="pmx-lab" style="left:${x+ppd/2+14}px">${esc(t.nome)}</span>`;
+      else if(grp)bar=`<div class="pmx-g ${cls}" data-a="pmEdit" data-id="${id}" title="${tip}" style="left:${x}px;width:${w}px;${sty(t)}"><i style="width:${pct}%"></i></div>`;
+      else bar=`<div class="pmx-b ${cls}${cc?' crit':''}" data-a="pmEdit" data-id="${id}" title="${tip}" style="left:${x}px;width:${w}px;${sty(t)}"><i style="width:${pct}%"></i>${w>=96?`<span>${esc(t.nome)}</span>`:''}</div>${w<96?`<span class="pmx-lab" style="left:${x+w+6}px">${esc(t.nome)}</span>`:''}`;
+      if(t.linha_base_inicio&&t.linha_base_fim&&!mil)bar+=`<i class="pmx-base" title="Linha de base" style="left:${X(t.linha_base_inicio)}px;width:${Math.max(1,pmDateDiff(t.linha_base_inicio,t.linha_base_fim)+1)*ppd}px"></i>`}
+    return `<div class="pmx-row${grp?' g':''}" draggable="true" data-pm-drag-id="${id}"><div class="pmx-l"><span class="c-wbs">${esc(t.wbs)}</span><span class="c-nm" style="padding-left:${t.nivel*16+4}px">${kids?`<button class="pmx-chev${col.has(t.id)?'':' open'}" data-a="pmToggle" data-id="${id}" aria-expanded="${!col.has(t.id)}" aria-label="${col.has(t.id)?'Expandir':'Recolher'} ${esc(t.nome)}"></button>`:'<span class="pmx-sp"></span>'}<span class="pmx-ty ${esc(t.tipo)}" title="${esc(t.tipo)}"></span><button class="pmx-name" data-a="pmEdit" data-id="${id}" title="${esc(t.nome)}">${esc(t.nome)}</button>${cc?'<em class="pmx-cc" title="Caminho crítico" aria-label="Caminho crítico"></em>':''}${kids?`<small>${kids}</small>`:''}</span><span class="c-ini">${pmxFmt(ini)}</span><span class="c-dur">${mil||!ini?'—':(pmDateDiff(ini,fim)+1)+'d'}</span><span class="c-pg"><span class="pmx-pbar"><i style="width:${pct}%"></i></span><b>${pct}%</b></span><span class="c-det">${esc(t.responsavel||'—')}</span><span class="c-det"><em class="pmx-chip ${cls}">${esc(st)}</em></span><span class="c-det c-cost">${brl(t.custo_previsto)}<small> / <span class="${num(t.custo_real)>num(t.custo_previsto)&&num(t.custo_previsto)>0?'over':''}">${brl(t.custo_real)}</span></small></span><span class="pmx-act"><button data-a="pmEdit" data-id="${id}" title="Editar" aria-label="Editar">${pmxIcon('edit')}</button><button data-a="pmDone" data-id="${id}" title="${num(t.percentual)>=100?'Reabrir':'Concluir'}" aria-label="${num(t.percentual)>=100?'Reabrir':'Concluir'}">${pmxIcon(num(t.percentual)>=100?'reopen':'done')}</button><button data-a="pmDelete" data-id="${id}" title="Excluir" aria-label="Excluir">${pmxIcon('remove')}</button></span></div><div class="pmx-r" style="width:${W}px">${bar}</div></div>`}).join('')||'<div class="pmx-none">Nenhum item corresponde ao filtro atual.</div>';
+  // dependências (término → início)
+  const H=rows.length*PMX_RH,dep=rows.map((t,i)=>{const p=byId.get(t.predecessora_id);if(!p||!idx.has(p.id)||!t.data_inicio||!p.data_fim)return'';
+    const y1=idx.get(p.id)*PMX_RH+PMX_RH/2,y2=i*PMX_RH+PMX_RH/2,x1=X(p.data_fim)+(p.tipo==='marco'?ppd/2+7:ppd),x2=X(t.data_inicio)+(t.tipo==='marco'?ppd/2-7:0),c=critical.has(t.id)&&critical.has(p.id)?' crit':'';
+    const d=x1+10<=x2?`M${x1},${y1}H${x1+8}V${y2}H${x2-2}`:`M${x1},${y1}H${x1+8}V${y1+(y2>y1?1:-1)*PMX_RH/2}H${x2-8}V${y2}H${x2-2}`;return `<path class="${c}" d="${d}" marker-end="url(#pmxArw)"/>`}).join('');
+  const st=(l,v,x='')=>`<div class="st"><span>${l}</span><b>${v}</b>${x}</div>`;
+  const stats=`<div class="pmx-stats">${st('Itens na EAP',fmt(all.length))}${st('Tarefas / marcos',fmt(flat.length))}${st('Concluídas',fmt(done))}${st('Atrasadas',`<span class="${late?'over':''}">${fmt(late)}</span>`)}${st('Avanço médio',fmt(avg)+'%',`<span class="pmx-pbar" style="width:70px"><i style="width:${avg}%"></i></span>`)}${st('Caminho crítico',critical.size+' itens')}</div>`;
+  const tb=`<div class="pmx-tb" role="toolbar" aria-label="Ferramentas do cronograma"><div class="grp"><button class="ok" data-a="pmNew">+ Novo item</button><input id="pmSearch" type="search" placeholder="Buscar WBS, tarefa ou responsável" value="${esc(S.pmQ||'')}" aria-label="Buscar"><select id="pmFilter" aria-label="Filtrar por status">${['Todos','Planejada','Em andamento','Concluída','Atrasada','Marco'].map(v=>`<option ${v===f?'selected':''}>${v}</option>`).join('')}</select></div>
+   <div class="grp"><button class="sec2" data-a="pmExpandAll">Expandir tudo</button><button class="sec2" data-a="pmCollapseAll">Recolher tudo</button><button class="sec2" data-a="pmDetails" aria-pressed="${det}">${det?'Ocultar detalhes':'Mostrar detalhes'}</button></div>
+   <div class="grp"><div class="pmx-seg" role="group" aria-label="Escala do cronograma">${Object.entries(PMX_SCN).map(([k,l])=>`<button data-a="pmScaleSet" data-id="${k}" aria-pressed="${k===sc}">${l}</button>`).join('')}</div><button class="sec2" data-a="pmToday">Hoje</button></div>
+   <div class="grp"><button class="sec2" data-a="pmExport">Exportar CSV</button><button class="sec2" data-a="pmPrintTasks">Imprimir demandas</button><button class="sec2" data-a="pmPrintGantt">Imprimir Gantt</button></div></div>`;
+  const lg=[['plan','Planejada'],['run','Em andamento'],['done','Concluída'],['late','Atrasada'],['ms','Marco']].map(([k,l])=>`<span><i class="pmx-dot ${k}"></i>${l}</span>`).join('');
+  return `<div class="pmx">${stats}${tb}<div class="pmx-scroll" id="pmxScroll"><div class="pmx-grid${det?' det':''}" style="width:calc(var(--lw) + ${W}px)">
+   <div class="pmx-head"><div class="pmx-l pmx-hl"><span>WBS</span><span>Atividade</span><span class="c-ini">Início</span><span class="c-dur">Dur.</span><span>Avanço</span><span class="c-det">Responsável</span><span class="c-det">Status</span><span class="c-det">Custo prev. / real</span></div><div class="pmx-axis" style="width:${W}px"><div class="t1">${t1}</div><div class="t2">${t2}</div>${todayX!=null?`<i class="tl" style="left:${todayX}px">Hoje</i>`:''}</div></div>
+   <div class="pmx-body"><div class="pmx-lines" style="width:${W}px;${grid}">${vl}</div>${todayX!=null?`<i class="pmx-today" style="left:calc(var(--lw) + ${todayX}px)"></i>`:''}<svg class="pmx-dep" width="${W}" height="${H}"><defs><marker id="pmxArw" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L6,3L0,6z" fill="#7f8a9a"/></marker></defs>${dep}</svg>${rowHtml}</div></div></div>
+   <div class="pmx-legend">${lg}<span><i class="pmx-dot crit"></i>Caminho crítico</span><span><i class="pmx-dot base"></i>Linha de base</span><span class="pmx-hint">Arraste uma linha para reordenar entre itens da mesma fase.</span></div></div>`;
 }
+function pmxCenterToday(smooth){const s=$('#pmxScroll'),t=$('.pmx-today'),h=$('.pmx-hl');if(!s||!t||!h)return;const lw=h.offsetWidth,left=Math.max(0,t.offsetLeft-lw-(s.clientWidth-lw)/2);s.scrollTo({left,behavior:smooth&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'auto'})}
+function pmxAfter(){const s=$('#pmxScroll');if(!s)return;if(S.pmFirst!==S.obra){S.pmFirst=S.obra;S.pmSL=null;S.pmST=0;pmxCenterToday(false)}else{s.scrollLeft=S.pmSL||0;s.scrollTop=S.pmST||0}}
 
 const VIEWS={dashboard:vDashboard,producao:vProducao,liberacao:vLiberacao,medicoes:vMedicoes,recebimento:vRecebimento,custos:vCustos,colaboradores:vColab,pagamento:vPagamento,agenda:vAgenda,diarioObra:vDiarioObra,planoMestre:vPlanoMestre,graficos:vGraficos,config:vConfig};
 
 
 /* ---------- Diário de Obra (modelo baseado na planilha anexada) ---------- */
-const DIARY_KEY='ado_diario_obra_v1';
-function diaryAll(){try{return JSON.parse(localStorage.getItem(DIARY_KEY)||'[]')||[]}catch{return []}}
+/* Armazenamento do Diário:
+   - Sem Supabase (modo local): todos os diários ficam no navegador (chave ado_diario_obra_v1), como antes.
+   - Com Supabase e tabela diario_obra disponível: o Supabase é a fonte oficial. O navegador guarda apenas
+     os diários "pendentes" (ainda não confirmados no Supabase), que podem ser enviados pelo botão "Enviar ao Supabase". */
+const DIARY_KEY='ado_diario_obra_v1',DIARY_TABLE='diario_obra';
+function diaryLocal(){try{return JSON.parse(localStorage.getItem(DIARY_KEY)||'[]')||[]}catch{return []}}
 function diaryPut(rows){localStorage.setItem(DIARY_KEY,JSON.stringify(rows))}
+function diaryLocalSet(d){const rows=diaryLocal(),i=rows.findIndex(x=>x.id===d.id);i>=0?rows[i]=d:rows.push(d);diaryPut(rows)}
+function diaryLocalRemove(id){diaryPut(diaryLocal().filter(x=>x.id!==id))}
+const diaryRemote=()=>!!sb&&S.diaryRemoteOk===true;
+function diaryAll(){const loc=diaryLocal();if(!diaryRemote())return loc;const ids=new Set(loc.map(x=>x.id));return[...(S.diaryRemote||[]).filter(x=>!ids.has(x.id)),...loc]}
+function diaryIsPending(id){return diaryRemote()&&diaryLocal().some(x=>x.id===id)}
+function diaryToRow(d){return{id:d.id,obra_id:d.obra_id||null,numero:d.numero||null,data:d.data||null,responsavel:d.responsavel||null,dados:d,atualizado_em:d.atualizado_em||new Date().toISOString()}}
+function diaryFromRow(r){return diaryNorm({...(r.dados||{}),id:r.id,obra_id:r.obra_id})}
+async function diaryLoadRemote(){S.diaryRemote=[];S.diaryRemoteOk=false;S.diaryErr='';if(!sb)return;const{data,error}=await sb.from(DIARY_TABLE).select('*');if(error){S.diaryErr=error.message;return}S.diaryRemote=(data||[]).map(diaryFromRow);S.diaryRemoteOk=true}
+async function diaryUpsertRemote(d){const{error}=await sb.from(DIARY_TABLE).upsert(diaryToRow(d));if(error)throw new Error(error.message);const i=S.diaryRemote.findIndex(x=>x.id===d.id);i>=0?S.diaryRemote[i]=d:S.diaryRemote.push(d)}
+function diaryStatusHtml(){
+  const n=diaryLocal().length;
+  if(!sb)return `<p class="muted" data-testid="diary-storage-status">Modo local (sem Supabase): os diários ficam salvos neste navegador. Use “Exportar arquivo” para backup e “Importar arquivo” para levar os diários a outro computador.</p>`;
+  if(!diaryRemote())return `<div class="card" data-testid="diary-storage-status" style="border-color:#ef4444">⚠ Supabase conectado, mas a tabela <b>diario_obra</b> não pôde ser lida (${esc(S.diaryErr)}). Execute o arquivo <b>diario_obra.sql</b> no SQL Editor do Supabase e recarregue o painel. Até lá, os diários continuam salvos apenas neste navegador.</div>`;
+  return `<p class="muted" data-testid="diary-storage-status">Os diários são salvos no Supabase e ficam disponíveis em todos os computadores.</p>`+(n?`<div class="card" data-testid="diary-pending-card" style="border-color:#f59e0b">${n} diário(s) deste navegador ainda não foram enviados ao Supabase. <button class="ok mini" data-a="diarySync" data-testid="diary-sync-button">Enviar ao Supabase</button></div>`:'');
+}
 function diaryEscText(v){return esc(v??'')}
 function diaryRows(){return diaryAll().filter(x=>x.obra_id===S.obra).sort((a,b)=>String(b.data||'').localeCompare(String(a.data||'')))}
 const DWX=['Sol','Nublado','Chuva','Impraticável'],DTURNOS=[['manha','Manhã'],['tarde','Tarde'],['noite','Noite']],DWD=['D','S','T','Q','Q','S','S'],DWN=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
@@ -984,8 +1098,8 @@ function vDiarioObra(){
   const d=diaryDraft(),rows=diaryRows(),k=dayOf(d.data),emp=[...new Set(S.db.colaboradores.map(c=>c.empresa).filter(Boolean))];
   const f=(l,id,v,ex='')=>`<div><div class="dlab">${l}</div><input id="${id}" value="${esc(v||'')}" ${ex}></div>`,ta=(df,v,r=2)=>`<textarea data-f="${df}" rows="${r}">${esc(v||'')}</textarea>`;
   const ctl=(kind,i,n)=>`<span><button type="button" class="sec2 mini" data-a="diaryMove" data-k="${kind}" data-d="-1" data-id="${i}" ${i?'':'disabled'}>Subir</button><button type="button" class="sec2 mini" data-a="diaryMove" data-k="${kind}" data-d="1" data-id="${i}" ${i<n-1?'':'disabled'}>Descer</button><button type="button" class="dg mini" data-a="diaryDel" data-k="${kind}" data-id="${i}">Excluir</button></span>`;
-  const list=S.diaryList?`<section class="dsec"><h4>Diários salvos desta obra</h4>${rows.length?tbl(['Nº','Data','Dia','Responsável','TR','OI','Fotos','Ações'],rows.map(r=>`<tr><td>${esc(r.numero||'')}</td><td>${esc(r.data)}</td><td>${esc(DWN[dayOf(r.data)]||'')}</td><td>${esc(r.responsavel||'')}</td><td class="n">${(r.tarefas||[]).length}</td><td class="n">${(r.ocorrencias||[]).length}</td><td class="n">${(r.fotos||[]).length}</td><td><button class="mini sec2" data-a="diaryLoad" data-id="${esc(r.id)}">Abrir</button> <button class="mini dg" data-a="diaryDelete" data-id="${esc(r.id)}">Excluir</button></td></tr>`).join('')):'<p class="muted">Nenhum diário salvo nesta obra.</p>'}</section>`:'';
-  return `<div class="dwrap"><div class="dhead"><h2>DIÁRIO DE OBRA</h2><div class="tb"><button class="sec2" data-a="diaryList">Diários salvos (${rows.length})</button><button class="sec2" data-a="diaryClose">Fechar</button></div></div>${list}
+  const list=S.diaryList?`<section class="dsec"><h4>Diários salvos desta obra</h4>${rows.length?tbl(['Nº','Data','Dia','Responsável','TR','OI','Fotos','Ações'],rows.map(r=>`<tr><td>${esc(r.numero||'')}${diaryIsPending(r.id)?' <span class="muted" title="Ainda não enviado ao Supabase">(pendente)</span>':''}</td><td>${esc(r.data)}</td><td>${esc(DWN[dayOf(r.data)]||'')}</td><td>${esc(r.responsavel||'')}</td><td class="n">${(r.tarefas||[]).length}</td><td class="n">${(r.ocorrencias||[]).length}</td><td class="n">${(r.fotos||[]).length}</td><td><button class="mini sec2" data-a="diaryLoad" data-id="${esc(r.id)}">Abrir</button> <button class="mini dg" data-a="diaryDelete" data-id="${esc(r.id)}">Excluir</button></td></tr>`).join('')):'<p class="muted">Nenhum diário salvo nesta obra.</p>'}</section>`:'';
+  return `<div class="dwrap"><div class="dhead"><h2>DIÁRIO DE OBRA</h2><div class="tb"><button class="sec2" data-a="diaryList">Diários salvos (${rows.length})</button><button class="sec2" data-a="diaryClose">Fechar</button></div></div>${diaryStatusHtml()}${list}
   <section class="dsec"><h4>Dados da obra</h4><div class="dg3">${f('Nº do diário','dNum',d.numero)}<div><div class="dlab">Obra</div><select id="dObra">${S.db.obras.map(o=>`<option value="${o.id}" ${o.id===S.obra?'selected':''}>${esc(o.nome)}</option>`).join('')}</select></div>${f('Cliente','dCliente',d.cliente)}
    ${f('Início da obra','dInicio',d.inicio_obra,'type="date"')}${f('Término previsto','dTermino',d.termino_previsto,'type="date"')}${f('Prazo da obra','dPrazo',d.prazo_obra,'placeholder="ex.: 180 dias"')}
    ${f('Responsável técnico','dRT',d.responsavel_tecnico)}${f('Responsável no dia','dResp',d.responsavel)}${f('Data','dData',d.data,'type="date"')}</div>
@@ -1000,7 +1114,7 @@ function vDiarioObra(){
    <div id="diaryCameraBox" hidden class="card"><video id="diaryCameraVideo" autoplay playsinline style="width:100%;max-width:650px;max-height:420px;border-radius:10px;background:#000"></video><div class="tb"><button type="button" data-a="diaryTakePhoto">Capturar foto</button><button type="button" class="sec2" data-a="diaryCloseCamera">Fechar câmera</button></div><canvas id="diaryCameraCanvas" hidden></canvas></div>
    <div class="diary-photo-grid" id="diaryPhotoGrid" style="margin-top:10px">${(d.fotos||[]).map((p,i)=>`<figure class="diary-photo" style="margin:0"><img src="${p.data}" alt="Foto do diário"><figcaption><input data-cap placeholder="Legenda da foto" value="${esc(p.legenda||'')}" style="width:100%"><div class="muted">${esc(p.tipo||'Geral')} ${esc(p.item||'')}</div><button type="button" class="dg mini" data-a="diaryRemovePhoto" data-id="${i}">Remover</button></figcaption></figure>`).join('')}</div></section>
   <div class="dbar"><button class="ok" data-a="diarySave">Salvar</button><button class="sec2" data-a="diaryNew">Novo dia</button><button class="sec2" data-a="diaryCopyPrev">Copiar do dia anterior</button><button class="sec2" data-a="diaryPrint">Imprimir / PDF</button><button class="dg" data-a="diaryPdf">Salvar PDF</button><button class="sec2" data-a="diaryExport">Exportar arquivo</button><button class="sec2" data-a="diaryImport">Importar arquivo</button><button class="dg" data-a="diaryDeleteCur">Excluir</button><input type="file" id="diaryImportFile" accept=".json,application/json" hidden></div>
-  <p class="muted">Os diários ficam salvos neste navegador. Use “Exportar arquivo” para backup e “Importar arquivo” para levar os diários a outro computador.</p></div>`;
+  </div>`;
 }
 function diaryCollect(){
   if(!$('#dData'))return diaryDraft();
@@ -1032,7 +1146,13 @@ async function diaryCameraCapture(){
  fotos.push({id:uid(),nome:'Foto_'+new Date().toLocaleString('pt-BR').replace(/[/:]/g,'-'),tipo:$('#diaryPhotoType')?.value||'Geral',item:$('#diaryPhotoItem')?.value.trim()||'',data,created_at:new Date().toISOString()});diaryCameraStop();S.diaryDraft={...cur,fotos};render();
 }
 
-function diaryStore(obj){const rows=diaryAll(),i=rows.findIndex(x=>x.id===obj.id);i>=0?rows[i]=obj:rows.push(obj);diaryPut(rows);S.diaryDraft={...obj};}
+// Retorna true somente quando o Supabase confirmou a gravação.
+async function diaryStore(obj){
+  S.diaryDraft={...obj};
+  if(!diaryRemote()){diaryLocalSet(obj);return false}
+  try{await diaryUpsertRemote(obj);diaryLocalRemove(obj.id);return true}
+  catch(e){diaryLocalSet(obj);throw new Error('O Supabase recusou a gravação ('+e.message+'). O diário ficou guardado apenas neste navegador como pendente; use “Enviar ao Supabase” depois.')}
+}
 function diaryDownload(){
   const rows=diaryRows();if(!rows.length)return alert('Não há diários salvos para esta obra.');
   dl('Diario_de_Obra_'+(O()?.nome||'Obra').replace(/[^a-z0-9_-]+/gi,'_')+'.json',JSON.stringify(rows,null,2),'application/json');
@@ -1099,11 +1219,13 @@ function googleCalendarHelp(){
 
 /* ---------- render ---------- */
 function render(){
+  const _ps=$('#pmxScroll');if(_ps){S.pmSL=_ps.scrollLeft;S.pmST=_ps.scrollTop}
   if(!VIEWS[S.tab])S.tab='dashboard';
   const pill=(k,l)=>`<button class="mtab ${S.tab===k?'active':''}" data-a="tab" data-id="${k}">${l}</button>`;
   $('#nav').innerHTML=`<div class="module-group">${pill('dashboard','Painel Geral de Produção')}${pill('producao','Produção e Instalação')}${pill('liberacao','Avanço de Liberação')}${pill('graficos','Gráficos & Relatórios')}</div>`
     +`<div class="module-group">${pill('medicoes','Boletim de Medição')}${pill('recebimento','Recebimento de Materiais')}${pill('custos','Centro de Custos')}${pill('pagamento','Pagamento de Produção')}</div>`;
   $('#btnHome').classList.toggle('active',!['config','agenda','diarioObra','planoMestre'].includes(S.tab));$('#btnConfig').classList.toggle('active',S.tab==='config');$('#btnAgenda').classList.toggle('active',S.tab==='agenda');$('#btnDiario').classList.toggle('active',S.tab==='diarioObra');$('#btnPlanoMestre').classList.toggle('active',S.tab==='planoMestre');
+  $('#shell').classList.toggle('pm-solid',S.tab==='planoMestre');
   $('#ttl').textContent=TITLES[S.tab][0];$('#sub').textContent=TITLES[S.tab][1];
   $('#obraSel').innerHTML=S.db.obras.map(o=>`<option value="${o.id}" ${o.id===S.obra?'selected':''}>${esc(o.nome||o.codigo||'Obra')}</option>`).join('')||'<option value="">Nenhuma obra</option>';
   const needsObra=!['config','colaboradores'].includes(S.tab);
@@ -1111,7 +1233,7 @@ function render(){
   $('#dSb').className='dot'+(sb?'':' off');$('#tSb').textContent=sb?'Supabase conectado':'Modo local (sem Supabase)';
   const pmSearch=$('#pmSearch');if(pmSearch)pmSearch.oninput=e=>{S.pmQ=e.target.value;const p=e.target.selectionStart;const at=document.activeElement===pmSearch;render();if(at){const n=$('#pmSearch');n.focus();n.setSelectionRange(p,p);}};
   const pmFilter=$('#pmFilter');if(pmFilter)pmFilter.onchange=e=>{S.pmFilter=e.target.value;render()};
-  if(S.tab==='planoMestre')pmBindDragDrop();
+  if(S.tab==='planoMestre'){pmBindDragDrop();pmxAfter()}
   const q=$('#q');if(q)q.oninput=e=>{S.q=e.target.value;const p=e.target.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(p,p)};
   const pe=$('#period');if(pe)pe.onchange=e=>{S.period=e.target.value;render()};
   document.querySelectorAll('[data-agf]').forEach(e=>e.onchange=ev=>{AG()[e.dataset.agf]=ev.target.value;render()});
@@ -1131,9 +1253,10 @@ window.onhashchange=()=>{S.tab=decodeURIComponent(location.hash.slice(1))||'dash
 /* ---------- Impressão isolada + arraste do cronograma ---------- */
 let pmDragId=null,pmPrintCleanup=null;
 function pmStartPrint(mode){
+  const _g=$('.pmx-grid');document.documentElement.style.setProperty('--pmx-zoom',mode==='gantt'&&_g?Math.min(1,1010/_g.scrollWidth).toFixed(3):1);
   document.body.classList.remove('pm-print-tasks','pm-print-gantt');
   document.body.classList.add(mode==='gantt'?'pm-print-gantt':'pm-print-tasks');
-  const clear=()=>{document.body.classList.remove('pm-print-tasks','pm-print-gantt');window.removeEventListener('afterprint',clear);pmPrintCleanup=null;};
+  const clear=()=>{document.body.classList.remove('pm-print-tasks','pm-print-gantt');document.documentElement.style.removeProperty('--pmx-zoom');window.removeEventListener('afterprint',clear);pmPrintCleanup=null;};
   pmPrintCleanup=clear;window.addEventListener('afterprint',clear,{once:true});
   window.print();
   setTimeout(()=>{if(pmPrintCleanup)clear();},1500);
@@ -1260,9 +1383,10 @@ const A={
  diaryTakePhoto:()=>diaryCameraCapture(),
  diaryCloseCamera:()=>diaryCameraStop(),
  diaryRemovePhoto:(id)=>{const d=diaryCollect();d.fotos=(d.fotos||[]).filter((f,i)=>i!==Number(id));diaryRedraw(d)},
- diarySave:()=>{const d=diaryCollect();if(!d.data)throw new Error('Informe a data do diário.');if(!d.responsavel)throw new Error('Informe o responsável no dia.');diaryStore(d);localStorage.setItem('ado_diario_responsavel',d.responsavel);alert('Diário salvo neste navegador. Use “Exportar arquivo” para fazer backup.');render()},
+ diarySave:async()=>{const d=diaryCollect();if(!d.data)throw new Error('Informe a data do diário.');if(!d.responsavel)throw new Error('Informe o responsável no dia.');localStorage.setItem('ado_diario_responsavel',d.responsavel);let sent=false;try{sent=await diaryStore(d)}finally{render()}alert(sent?'Diário salvo no Supabase.':(sb?'Diário salvo apenas neste navegador: a tabela diario_obra ainda não está disponível no Supabase (execute diario_obra.sql).':'Diário salvo neste navegador (modo local, sem Supabase). Use “Exportar arquivo” para fazer backup.'))},
+ diarySync:async()=>{if(!diaryRemote())throw new Error('A tabela diario_obra do Supabase não está disponível.');const pend=diaryLocal();let ok=0;const fail=[];for(const d of pend){try{await diaryUpsertRemote(diaryNorm(d));diaryLocalRemove(d.id);ok++}catch(e){fail.push('Nº '+(d.numero||'?')+' ('+(d.data||'sem data')+'): '+e.message)}}render();alert(ok+' diário(s) enviado(s) ao Supabase.'+(fail.length?'\nNão enviados (continuam neste navegador):\n'+fail.join('\n'):''))},
  diaryLoad:(id)=>{const d=diaryAll().find(x=>x.id===id);if(d){S.diaryList=false;diaryRedraw(diaryNorm({...d}),0)}},
- diaryDelete:(id)=>{if(!confirm('Excluir este diário e as fotos associadas?'))return;diaryPut(diaryAll().filter(x=>x.id!==id));if(S.diaryDraft?.id===id)S.diaryDraft=null;render()},
+ diaryDelete:async(id)=>{if(!confirm('Excluir este diário e as fotos associadas?'))return;if(diaryRemote()&&S.diaryRemote.some(x=>x.id===id)){const{error}=await sb.from(DIARY_TABLE).delete().eq('id',id);if(error)throw new Error('Não foi possível excluir no Supabase: '+error.message);S.diaryRemote=S.diaryRemote.filter(x=>x.id!==id)}diaryLocalRemove(id);if(S.diaryDraft?.id===id)S.diaryDraft=null;render()},
  diaryDeleteCur:()=>{const id=S.diaryDraft?.id;if(!id||!diaryAll().some(x=>x.id===id))return alert('Este diário ainda não foi salvo.');A.diaryDelete(id)},
  diaryExport:()=>diaryDownload(),
  diaryImport:()=>$('#diaryImportFile').click(),
@@ -1279,6 +1403,12 @@ const A={
  pmExport:()=>{const rows=pmTree(pmForObra()).map(t=>({WBS:t.wbs,Codigo:t.codigo,Tipo:t.tipo,Nome:t.nome,Pai:t.pai_id||'',Predecessora:t.predecessora_id||'',Inicio:t.data_inicio||'',Termino:t.data_fim||'',Responsavel:t.responsavel||'',Avanco:t.percentual,Status:pmTaskStatus(t),CustoPrevisto:t.custo_previsto,CustoReal:t.custo_real,Observacoes:t.observacoes||''}));dl('Plano_Mestre_'+(O()?.nome||'Obra').replace(/[^a-z0-9_-]+/gi,'_')+'.csv',[Object.keys(rows[0]||{}).join(';'),...rows.map(r=>Object.values(r).map(v=>'\"'+String(v??'').replace(/\"/g,'\"\"')+'\"').join(';'))].join('\\n'),'text/csv');},
  pmPrintTasks:()=>pmStartPrint('tasks'),
  pmPrintGantt:()=>pmStartPrint('gantt'),
+ pmScaleSet:id=>{S.pmScale=id;render()},
+ pmToggle:id=>{const x=pmxCol();x.has(id)?x.delete(id):x.add(id);pmxSaveCol(x);render()},
+ pmExpandAll:()=>{pmxSaveCol(new Set());render()},
+ pmCollapseAll:()=>{const a=pmForObra();pmxSaveCol(new Set(a.filter(t=>a.some(x=>x.pai_id===t.id)).map(t=>t.id)));render()},
+ pmDetails:()=>{localStorage.setItem('ado_pm_det',localStorage.getItem('ado_pm_det')==='1'?'0':'1');render()},
+ pmToday:()=>pmxCenterToday(true),
  pmReorder:async(sourceId,targetId)=>pmReorderTasks(sourceId,targetId),
  exp:()=>dl('Banco_Obras.json',JSON.stringify(S.db,null,1)),
  imp:()=>{const f=$('#impf');f.onchange=async()=>{try{const o=JSON.parse(await f.files[0].text());for(const t of T)for(const r of(o[t]||[]))await save(t,r);render();alert('Importado.')}catch(e){alert('Falha: '+e.message)}};f.click()}
@@ -1289,7 +1419,7 @@ document.addEventListener('change',async e=>{
   if(e.target?.id==='pmScale'){S.pmScale=e.target.value;render();}
   if(e.target?.id==='dData')diaryWeekday();
   if(e.target?.id==='dObra'){const sel=$('#obraSel');S.diaryDraft=null;sel.value=e.target.value;sel.dispatchEvent(new Event('change'))}
-  if(e.target?.id==='diaryImportFile'){try{const j=JSON.parse(await e.target.files[0].text()),arr=Array.isArray(j)?j:(j.diarios||[j]),all=diaryAll();let n=0;arr.forEach(r=>{if(!r||typeof r!=='object')return;r=diaryNorm({...r,id:r.id||uid(),obra_id:r.obra_id||S.obra});const i=all.findIndex(x=>x.id===r.id);i>=0?all[i]=r:all.push(r);n++});diaryPut(all);e.target.value='';render();alert(n+' diário(s) importado(s).')}catch(err){alert('Arquivo inválido: '+err.message)}}
+  if(e.target?.id==='diaryImportFile'){try{const j=JSON.parse(await e.target.files[0].text()),arr=Array.isArray(j)?j:(j.diarios||[j]);let n=0,pend=0;for(const r0 of arr){if(!r0||typeof r0!=='object')continue;const r=diaryNorm({...r0,id:r0.id||uid(),obra_id:r0.obra_id||S.obra});if(diaryRemote()){try{await diaryUpsertRemote(r);diaryLocalRemove(r.id)}catch{diaryLocalSet(r);pend++}}else diaryLocalSet(r);n++}e.target.value='';render();alert(n+' diário(s) importado(s).'+(diaryRemote()?' '+(n-pend)+' enviado(s) ao Supabase'+(pend?'; '+pend+' ficaram pendentes neste navegador.':'.'):''))}catch(err){alert('Arquivo inválido: '+err.message)}}
   if(e.target?.dataset&&'agg' in e.target.dataset)localStorage.setItem('ado_ag_google',e.target.checked?'1':'0');
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;try{await A[b.dataset.a]?.(b.dataset.id,b)}catch(err){alert('Erro: '+err.message)}});

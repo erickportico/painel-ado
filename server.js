@@ -1,7 +1,11 @@
-require("dotenv").config();
+const path = require("path");
+const ROOT = __dirname;
+
+require("dotenv").config({
+  path: process.env.ADO_ENV_FILE || path.join(ROOT, ".env")
+});
 
 const express = require("express");
-const path = require("path");
 const http = require("http");
 const fs = require("fs");
 const { WebSocketServer } = require("ws");
@@ -9,8 +13,7 @@ const { createClient } = require("@supabase/supabase-js");
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || "0.0.0.0";
-const ROOT = __dirname;
-const DATA = path.join(ROOT, ".data");
+const DATA = path.resolve(process.env.ADO_DATA_DIR || path.join(ROOT, ".data"));
 
 /*
  * ADO — Núcleo consolidado
@@ -33,7 +36,10 @@ const TABLES = [
 
 const app = express();
 app.use(express.json({ limit: "30mb" }));
-app.use(express.static(ROOT));
+app.get("/", (_req, res) => {
+  res.sendFile(path.join(ROOT, "painel_ado.html"));
+});
+app.use(express.static(ROOT, { index: false }));
 
 const SUPABASE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -402,7 +408,7 @@ app.get("/api/export", async (_req, res) => {
 });
 
 app.get("*", (_req, res) => {
-  res.sendFile(path.join(ROOT, "index.html"));
+  res.sendFile(path.join(ROOT, "painel_ado.html"));
 });
 
 try {
@@ -413,9 +419,13 @@ try {
 }
 
 server.listen(PORT, HOST, () => {
+  const address = server.address();
+  const actualPort = address && typeof address === "object" ? address.port : PORT;
   console.log(
-    `Painel de Acompanhamento de Obras: http://localhost:${PORT}`
+    `Painel de Acompanhamento de Obras: http://localhost:${actualPort}`
   );
   console.log(`Núcleo ADO: ${TABLES.length} tabelas`);
   console.log(`Supabase: ${hasSupabase ? "conectado" : "não configurado"}`);
 });
+
+module.exports = { server };

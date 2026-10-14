@@ -22,3 +22,9 @@ skills-lock.json
 
 # Arquivo acidental
 /dir
+
+# Empacotamento e perfis locais do aplicativo
+.build-cache/
+release/
+.painel-ado-profile/
+.painel-ado-data/

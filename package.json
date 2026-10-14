@@ -1,12 +1,14 @@
 {
   "name": "acompanhamento-obras-v2",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "description": "Painel de Acompanhamento de Obras V2",
-  "main": "server.js",
+  "main": "desktop-main.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
+    "desktop": "electron .",
+    "build:portable": "electron-builder --win portable --x64",
     "validar": "node validar_etapa_final.js",
     "smoke": "node validar_smoke.js",
     "estabilizar": "node validar_estabilizacao.js",
@@ -20,5 +22,48 @@
     "dotenv": "^17.4.2",
     "express": "^4.21.2",
     "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "electron": "^44.7.1",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "br.com.ado.painel",
+    "productName": "Painel ADO",
+    "asar": true,
+    "npmRebuild": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "desktop-main.js",
+      "desktop-storage.js",
+      "server.js",
+      "painel_ado.html",
+      "vendor/*",
+      "ado-background.jpg",
+      "ado-logo-clean.png",
+      "ado-logo-main.png",
+      "package.json",
+      "!**/.env*",
+      "!**/.data/**",
+      "!**/private_data/**",
+      "!**/_arquivo_historico/**",
+      "!**/.agents/**",
+      "!**/.claude/**",
+      "!**/*.bak"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Painel-ADO-${version}-portable.${ext}"
+    }
   }
 }

@@ -1,0 +1,361 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-10-14T04:42:44.831496+00:00",
+  "title": "Design System: Painel ADO — Plano Mestre",
+  "extensions": {
+    "colorMeta": {
+      "p-bg": {
+        "role": "neutral",
+        "displayName": "p-bg"
+      },
+      "p-s1": {
+        "role": "neutral",
+        "displayName": "p-s1"
+      },
+      "p-s2": {
+        "role": "neutral",
+        "displayName": "p-s2"
+      },
+      "p-ln": {
+        "role": "neutral",
+        "displayName": "p-ln"
+      },
+      "p-tx": {
+        "role": "neutral",
+        "displayName": "p-tx"
+      },
+      "p-mu": {
+        "role": "neutral",
+        "displayName": "p-mu"
+      },
+      "p-ac": {
+        "role": "primary",
+        "displayName": "p-ac"
+      },
+      "drawer-bg": {
+        "role": "neutral",
+        "displayName": "drawer-bg"
+      },
+      "header-bg": {
+        "role": "neutral",
+        "displayName": "header-bg"
+      },
+      "drawer-active": {
+        "role": "primary",
+        "displayName": "drawer-active"
+      },
+      "ado-blue": {
+        "role": "primary",
+        "displayName": "ado-blue"
+      },
+      "tab-bg": {
+        "role": "neutral",
+        "displayName": "tab-bg"
+      },
+      "tab-border": {
+        "role": "neutral",
+        "displayName": "tab-border"
+      },
+      "tab-text": {
+        "role": "neutral",
+        "displayName": "tab-text"
+      },
+      "button-new": {
+        "role": "primary",
+        "displayName": "button-new"
+      },
+      "button-secondary": {
+        "role": "neutral",
+        "displayName": "button-secondary"
+      },
+      "field-bg": {
+        "role": "neutral",
+        "displayName": "field-bg"
+      },
+      "field-border": {
+        "role": "neutral",
+        "displayName": "field-border"
+      },
+      "control-text": {
+        "role": "neutral",
+        "displayName": "control-text"
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "white"
+      },
+      "focus": {
+        "role": "secondary",
+        "displayName": "focus"
+      },
+      "segment-bg": {
+        "role": "neutral",
+        "displayName": "segment-bg"
+      },
+      "segment-selected": {
+        "role": "neutral",
+        "displayName": "segment-selected"
+      },
+      "button-pressed": {
+        "role": "neutral",
+        "displayName": "button-pressed"
+      },
+      "row-group": {
+        "role": "neutral",
+        "displayName": "row-group"
+      },
+      "row-hover": {
+        "role": "neutral",
+        "displayName": "row-hover"
+      },
+      "strong-divider": {
+        "role": "neutral",
+        "displayName": "strong-divider"
+      },
+      "progress-track": {
+        "role": "neutral",
+        "displayName": "progress-track"
+      },
+      "detail-text": {
+        "role": "neutral",
+        "displayName": "detail-text"
+      },
+      "plan": {
+        "role": "secondary",
+        "displayName": "plan"
+      },
+      "run": {
+        "role": "secondary",
+        "displayName": "run"
+      },
+      "done": {
+        "role": "secondary",
+        "displayName": "done"
+      },
+      "late": {
+        "role": "secondary",
+        "displayName": "late"
+      },
+      "ms": {
+        "role": "secondary",
+        "displayName": "ms"
+      },
+      "group-marker": {
+        "role": "neutral",
+        "displayName": "group-marker"
+      },
+      "subphase-marker": {
+        "role": "neutral",
+        "displayName": "subphase-marker"
+      },
+      "today": {
+        "role": "secondary",
+        "displayName": "today"
+      },
+      "today-text": {
+        "role": "neutral",
+        "displayName": "today-text"
+      },
+      "dependency": {
+        "role": "neutral",
+        "displayName": "dependency"
+      },
+      "bar-base": {
+        "role": "neutral",
+        "displayName": "bar-base"
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "title",
+        "purpose": "Título compacto herdado; não constitui identidade display."
+      },
+      "body": {
+        "displayName": "body",
+        "purpose": "Base de interface."
+      },
+      "activity": {
+        "displayName": "activity",
+        "purpose": "Nome da atividade."
+      },
+      "control": {
+        "displayName": "control",
+        "purpose": "Botões da toolbar."
+      },
+      "field": {
+        "displayName": "field",
+        "purpose": "Busca e seleção de status com peso normal."
+      },
+      "stat": {
+        "displayName": "stat",
+        "purpose": "Indicadores numéricos."
+      },
+      "label": {
+        "displayName": "label",
+        "purpose": "Cabeçalhos de coluna."
+      },
+      "gantt-label": {
+        "displayName": "gantt-label",
+        "purpose": "Texto dentro da barra."
+      }
+    },
+    "shadows": [
+      {
+        "name": "tab-active-inherited",
+        "value": "0 5px 15px rgba(8,124,255,.24)",
+        "purpose": "Aba ativa herdada; não é sombra universal de cartão."
+      },
+      {
+        "name": "bar-text",
+        "value": "0 1px 1px rgba(0,0,0,.55)",
+        "purpose": "Text-shadow nos nomes dentro das barras."
+      },
+      {
+        "name": "drop-target",
+        "value": "inset 0 2px 0 #4d9bff",
+        "purpose": "Destino de reordenação, durante arraste."
+      }
+    ],
+    "motion": [
+      {
+        "name": "pm-ease",
+        "value": "cubic-bezier(.23,1,.32,1)",
+        "purpose": "Compressão de botões e rotação do chevron."
+      },
+      {
+        "name": "control-transition",
+        "value": "background-color .15s ease,transform .12s cubic-bezier(.23,1,.32,1)",
+        "purpose": "Botões da toolbar."
+      },
+      {
+        "name": "row-transition",
+        "value": "background-color .12s ease",
+        "purpose": "Fundo de linha."
+      },
+      {
+        "name": "action-transition",
+        "value": "opacity .12s ease",
+        "purpose": "Revelação de ações de linha."
+      },
+      {
+        "name": "bar-transition",
+        "value": "filter .12s ease",
+        "purpose": "Realce da barra em hover."
+      },
+      {
+        "name": "chevron-transition",
+        "value": "transform .16s cubic-bezier(.23,1,.32,1)",
+        "purpose": "Expandir ou recolher árvore."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "drawer-width-inherited",
+        "value": "1050px"
+      },
+      {
+        "name": "compact-plano-mestre",
+        "value": "900px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Cadastrar item",
+      "kind": "button",
+      "refersTo": "button-new",
+      "description": "Botão existente na toolbar do Plano Mestre.",
+      "html": "<button class=\"ds-new\">+ Novo item</button>",
+      "css": ".ds-new{font-family:\"Segoe UI\",Arial,sans-serif;font-size:12.5px;height:32px;padding:0 12px;font-weight:600;color:#eef6fc;background:#059669;border:1px solid #059669;border-radius:8px;cursor:pointer;transition:background-color .15s ease,transform .12s cubic-bezier(.23,1,.32,1)}.ds-new:focus-visible{outline:2px solid #6aa7ff;outline-offset:1px}.ds-new:active{transform:scale(.97)}@media(prefers-reduced-motion:reduce){.ds-new,.ds-secondary,.ds-scale button,.ds-bar{transition:none!important}}"
+    },
+    {
+      "name": "Ação secundária",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Botão existente na toolbar do Plano Mestre.",
+      "html": "<button class=\"ds-secondary\">Expandir tudo</button>",
+      "css": ".ds-secondary{font-family:\"Segoe UI\",Arial,sans-serif;font-size:12.5px;height:32px;padding:0 12px;font-weight:600;color:#eef6fc;background:#1e2b44;border:1px solid rgba(79,144,194,.28);border-radius:8px;cursor:pointer;transition:background-color .15s ease,transform .12s cubic-bezier(.23,1,.32,1)}.ds-secondary:focus-visible{outline:2px solid #6aa7ff;outline-offset:1px}.ds-secondary:active{transform:scale(.97)}@media(prefers-reduced-motion:reduce){.ds-new,.ds-secondary,.ds-scale button,.ds-bar{transition:none!important}}"
+    },
+    {
+      "name": "Busca de atividades",
+      "kind": "input",
+      "refersTo": "input-search",
+      "description": "Campo de busca da toolbar; largura desktop.",
+      "html": "<input class=\"ds-search\" type=\"search\" aria-label=\"Buscar\" placeholder=\"Buscar WBS, tarefa ou responsável\">",
+      "css": ".ds-search{font-family:\"Segoe UI\",Arial,sans-serif;font-size:12.5px;height:32px;width:250px;max-width:100%;padding:0 10px;font-weight:400;color:#eef6fc;background:rgba(4,25,43,.90);border:1px solid rgba(78,137,177,.42);border-radius:8px}.ds-search:focus-visible{outline:2px solid #6aa7ff;outline-offset:1px}"
+    },
+    {
+      "name": "Escala temporal",
+      "kind": "custom",
+      "refersTo": "segment-button-selected",
+      "description": "Seleção de escala por estado pressionado.",
+      "html": "<div class=\"ds-scale\" role=\"group\" aria-label=\"Escala do cronograma\"><button aria-pressed=\"true\">Dias</button><button aria-pressed=\"false\">Semanas</button><button aria-pressed=\"false\">Quinzenas</button><button aria-pressed=\"false\">Meses</button></div>",
+      "css": ".ds-scale{display:inline-flex;background:#12151a;border:1px solid #2a303a;border-radius:9px;padding:2px}.ds-scale button{font-family:\"Segoe UI\",Arial,sans-serif;font-size:12.5px;height:26px;padding:0 12px;font-weight:600;background:transparent;color:#9aa4b2;border:0;border-radius:7px;cursor:pointer;transition:background-color .15s ease,transform .12s cubic-bezier(.23,1,.32,1)}.ds-scale button[aria-pressed=true]{background:#2f3743;color:#fff}.ds-scale button:focus-visible{outline:2px solid #6aa7ff;outline-offset:1px}.ds-scale button:active{transform:scale(.97)}@media(prefers-reduced-motion:reduce){.ds-new,.ds-secondary,.ds-scale button,.ds-bar{transition:none!important}}"
+    },
+    {
+      "name": "Abas de módulos",
+      "kind": "nav",
+      "refersTo": "module-tab",
+      "description": "Faixa horizontal de módulos; seleção herdada.",
+      "html": "<nav class=\"ds-tabs\" aria-label=\"Módulos\"><button>Produção e Instalação</button><button aria-current=\"page\">Plano Mestre</button></nav>",
+      "css": ".ds-tabs{display:flex;gap:5px;overflow-x:auto;padding:6px 18px;background:#171b21}.ds-tabs button{font-family:\"Segoe UI\",Arial,sans-serif;font-size:12.5px;font-weight:600;min-height:32px;padding:5px 10px;border-radius:7px;white-space:nowrap;background:#1e232b;color:#cbd8e3;border:1px solid #2b323d;cursor:pointer}.ds-tabs button:hover{background:rgba(8,124,255,.18)}.ds-tabs button[aria-current=page]{background:#087cff;color:#fff;border-color:#087cff;box-shadow:0 5px 15px rgba(8,124,255,.24)}"
+    },
+    {
+      "name": "Status planejada",
+      "kind": "chip",
+      "refersTo": "status-planned",
+      "description": "Tag informativa no modo de detalhes.",
+      "html": "<em class=\"ds-status\">Planejada</em>",
+      "css": ".ds-status{font-family:\"Segoe UI\",Arial,sans-serif;font-style:normal;font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(127,138,154,.2);background:color-mix(in srgb,#5aa9ff 18%,transparent);color:#5aa9ff}"
+    },
+    {
+      "name": "Toolbar",
+      "kind": "card",
+      "refersTo": "toolbar",
+      "description": "Superfície e agrupamento das ferramentas.",
+      "html": "<div class=\"ds-toolbar\"><span>Ferramentas do cronograma</span></div>",
+      "css": ".ds-toolbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:8px 10px;background:#1a1e25;border:1px solid #2a303a;border-radius:10px;color:#e8ebf0;font-family:\"Segoe UI\",Arial,sans-serif;font-size:12.5px}"
+    },
+    {
+      "name": "Barra de tarefa",
+      "kind": "custom",
+      "refersTo": "gantt-task",
+      "description": "Barra planejada com preenchimento de avanço; amostra visual de 40%.",
+      "html": "<div class=\"ds-track\"><button class=\"ds-bar\" aria-label=\"Editar fabricação dos módulos\"><i></i><span>Fabricação dos módulos</span></button></div>",
+      "css": ".ds-track{position:relative;width:300px;height:38px;background:#1a1e25}.ds-bar{position:absolute;top:8px;left:0;width:250px;height:22px;padding:0;border-radius:6px;background:#5aa9ff;background:color-mix(in srgb,#5aa9ff 28%,#1f242c);border:1px solid #5aa9ff;overflow:hidden;cursor:pointer;transition:filter .12s ease;text-align:left}.ds-bar i{position:absolute;left:0;top:0;bottom:0;width:40%;background:#5aa9ff}.ds-bar span{position:relative;display:block;padding:0 8px;line-height:20px;font-family:\"Segoe UI\",Arial,sans-serif;font-size:11.5px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 1px rgba(0,0,0,.55)}@media(hover:hover){.ds-bar:hover{filter:brightness(1.18)}}@media(prefers-reduced-motion:reduce){.ds-new,.ds-secondary,.ds-scale button,.ds-bar{transition:none!important}}"
+    },
+    {
+      "name": "Quadro integrado",
+      "kind": "card",
+      "refersTo": "schedule",
+      "description": "Recipiente rolável da tabela e do cronograma.",
+      "html": "<div class=\"ds-schedule\"><div class=\"ds-schedule-head\">Atividades e cronograma</div></div>",
+      "css": ".ds-schedule{position:relative;min-height:300px;overflow:auto;background:#1a1e25;border:1px solid #2a303a;border-radius:12px;color:#e8ebf0;font-family:\"Segoe UI\",Arial,sans-serif;font-variant-numeric:tabular-nums}.ds-schedule-head{position:sticky;top:0;height:54px;padding:0 8px;display:flex;align-items:center;background:#20252d;border-bottom:1px solid #353d49;font-size:10.5px;font-weight:700;letter-spacing:.05em;color:#9aa4b2;text-transform:uppercase}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Tabela de tarefas e Gantt escuros da referência do usuário",
+    "overview": "Este registro descreve somente o Plano Mestre do aplicativo de acompanhamento de obras ADO. A direção factual fornecida pelo usuário foi uma referência escura de tarefas e Gantt; a implementação integra a tabela de atividades e o cronograma em uma superfície grafite, preservando o logo ADO e as funcionalidades existentes. Não é uma nova identidade para o aplicativo inteiro.\n\nO escopo começa quando o Plano Mestre está ativo: o fundo fotográfico e suas sobreposições são removidos dessa vista, o cabeçalho fica compacto e a tabela compartilha linhas e rolagem com o Gantt. Os outros módulos continuam com sua aparência anterior. Não existe PRODUCT.md; nenhuma intenção de marca adicional foi inferida.",
+    "keyCharacteristics": [
+      "Superfícies grafite sólidas no Plano Mestre.",
+      "Tabela e Gantt alinhados por linha, com cabeçalho e colunas fixos.",
+      "Densidade de dados, hierarquia de EAP e números tabulares.",
+      "Cores semânticas acompanhadas por textos, formas e legenda.",
+      "Logo ADO preservado; escopo visual restrito ao módulo."
+    ],
+    "rules": [],
+    "dos": [
+      "Do manter o escopo destas decisões no Plano Mestre e preservar o logo ADO.",
+      "Do alinhar cada atividade à sua barra, marco ou grupo no mesmo cronograma.",
+      "Do conservar textos de status, legenda e formas junto às cores semânticas.",
+      "Do preservar foco visível, navegação por teclado e redução de movimento implementados.",
+      "Do usar os valores extraídos como referência da versão atual e revalidar alterações em telas pequenas."
+    ],
+    "donts": [
+      "Don't aplicar automaticamente o fundo grafite sem fotografia aos demais módulos.",
+      "Don't inventar uma escala de cores, uma metáfora de marca ou componentes ausentes para preencher esta documentação.",
+      "Don't promover controles pequenos, recortes de rótulos ou heranças visuais em regras para novas superfícies.",
+      "Don't substituir o logo por texto, fotografia ou um símbolo novo."
+    ]
+  }
+}
