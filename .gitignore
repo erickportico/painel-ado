@@ -28,3 +28,8 @@ skills-lock.json
 release/
 .painel-ado-profile/
 .painel-ado-data/
+
+# Saida web gerada e configuracao local Vercel
+/public/
+/.vercel/
+Painel-ADO-*-portable.exe
