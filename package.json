@@ -15,7 +15,7 @@
     "funcional": "node validar_funcional.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": "24.x"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.112.3",
