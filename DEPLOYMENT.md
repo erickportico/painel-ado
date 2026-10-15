@@ -1,53 +1,39 @@
 # Publicação e atualizações do Painel ADO
 
-## Uma fonte para navegador e Windows
+A versão 2.2 adiciona login e controle de acesso. Consulte [ACCESS-V22.md](ACCESS-V22.md)
+para estado da entrega, ativação coordenada, contas e limites dos testes.
 
-`painel_ado.html` é a interface oficial. `node scripts/build-web.js` verifica a
-sintaxe dos scripts e copia somente HTML, imagens, biblioteca local e licença
-para `public/`. A página inicial recebe o mesmo conteúdo do painel, evitando
-publicar o `index.html` antigo por engano. Não edite `public/`: é saída gerada.
+## Fonte da interface
 
-O EXE continua usando o HTML oficial e o servidor local. Para atualizar o EXE,
-gere uma nova versão com `npm run build:portable`; publicar na Vercel não muda
-automaticamente um EXE já distribuído.
+Edite `painel_ado.html`, `ado-access.js` e `ado-access.css`. O `index.html`
+da raiz redireciona ao painel oficial. Não edite a pasta gerada `public/`.
+Execute `node scripts/build-web.js`: ele verifica a sintaxe e publica somente
+12 arquivos permitidos. A saída recebe o mesmo HTML em index.html e painel_ado.html.
 
 ## Vercel
 
-Framework: Other. Build: `node scripts/build-web.js`. Install: `node --version`.
-Output Directory: `public`. Não executar o servidor desktop na Vercel.
-O build web não precisa instalar Electron nem dependências npm: a biblioteca
-do navegador já está em `vendor/`. Atualizações da biblioteca devem ser
-deliberadas, acompanhadas da licença e de testes.
+Framework Other; Build `node scripts/build-web.js`; Install `node --version`;
+Output Directory `public`; Node 24.x. O site usa Supabase diretamente, com
+conexão pública nativa em ado-config.js. Não colocar service_role/secret na página
+ou na Vercel estática. As funções administrativas ficam no Supabase.
 
-Não configurar chaves administrativas do Supabase nesta publicação. A interface
-atual usa conexão direta com Supabase configurada no navegador. Apenas chaves
-publishable/anon são apropriadas para o navegador, com RLS adequada. Nunca usar
-service_role ou secret. Sem configuração, os registros ficam no navegador e
-devem ser exportados como backup. Um novo domínio tem armazenamento separado:
-não migra dados locais do EXE nem de outros endereços automaticamente.
+## Windows
 
-## Prévia e liberação
+Gere o aplicativo com `npm run build:portable`. Se uma pasta de empacotamento
+estiver em uso por outro aplicativo, feche-o ou escolha outra saída de build.
+O EXE e o site usam a mesma base Supabase, mas possuem sessões e dados de navegador
+separados. Atualizar a web não atualiza o EXE já distribuído.
 
-1. Criar branch por atualização; abrir pedido de revisão contra `main`.
-2. Gerar prévia Vercel do commit exato, sem promover para produção.
-3. Para testes de sincronização, usar projeto Supabase de teste separado.
-4. Verificar obras, produção, diário, fotos, pagamentos, medição, relatórios,
-   Plano Mestre, exportação, impressão e uso no celular.
-5. Revisar o pedido; só então liberar a atualização de produção.
-6. Se houver falha, restaurar a versão web anterior. Isso não restaura o banco.
+## Atualizações
 
-Antes de atualizar o banco, fazer backup e implementar alterações compatíveis
-com o site e o EXE ainda em uso. Evitar renomear ou excluir campos/tabelas em
-uso. Uma migração não é executada por este build.
+Use uma branch e um pedido de revisão para cada atualização. Valide o build e uma
+prévia do commit exato; teste gravação com um Supabase de teste separado. Confira
+as funcionalidades afetadas, permissões e uso no celular antes de promover.
+Guarde backup antes de mudanças no banco e distribua EXEs compatíveis.
 
-## Limites desta primeira prévia
+A ativação 2.2 bloqueia versões antigas sem login. Ela precisa ser combinada com a
+publicação do site e distribuição do EXE. Não fazer rollback só da página mantendo
+um banco incompatível, nem reabrir acesso anônimo para contornar uma falha.
 
-Esta publicação entrega a interface, sem o backend local `/api/*` ou `/ws`,
-que o HTML atual não utiliza. O login de usuários e a autorização por obra
-ainda não estão implementados. Não tratar a prévia como um portal de produção
-pronto para compartilhar dados reais. Proteção da prévia na Vercel controla
-quem abre a página; não substitui autenticação e permissões do banco.
-
-Os scripts antigos `validar`, `smoke`, `estabilizar` e `funcional` no package.json
-referenciam arquivos ausentes. O novo build verifica o pacote web, mas não
-substitui testes funcionais dos módulos e testes de acesso com múltiplos usuários.
+Os scripts antigos validar/smoke/estabilizar/funcional referenciam arquivos ausentes.
+Os testes desta entrega estão em tests/access-v22 e têm instruções próprias.

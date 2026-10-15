@@ -1,7 +1,10 @@
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ADO — Acompanhamento de Obra</title>
+<script src="ado-config.js"></script>
 <script src="vendor/supabase.js"></script>
+<link rel="stylesheet" href="ado-access.css">
+<script src="ado-access.js"></script>
 <style>
 /* ADO — visual do modelo antigo (fundo fotográfico, menu lateral com logo, abas em pílulas).
    Lógica do painel novo preservada. */
@@ -495,13 +498,13 @@ td{border-color:rgba(119,158,187,.18)}
   <div class="drawer-logo"><img src="ado-logo-main.png" alt="ADO Acompanhamento de Obra"></div>
   <nav class="drawer-menu">
     <button class="drawer-btn" id="btnHome" data-a="tab" data-id="dashboard" type="button"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span>Entrar no Sistema</span></button>
-    <button class="drawer-btn" id="btnConfig" data-a="tab" data-id="config" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></svg><span>Configurações</span></button>
+    <button class="drawer-btn" id="btnPlanoMestre" data-a="tab" data-id="planoMestre" type="button"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h5M7 12h8M7 16h4M16 8h1M18 12h1M15 16h3"/></svg><span>Plano Mestre da Obra</span></button>
     <button class="drawer-btn" id="btnAgenda" data-a="tab" data-id="agenda" type="button"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span>Agenda de Obras</span></button>
     <button class="drawer-btn" id="btnDiario" data-a="tab" data-id="diarioObra" type="button"><svg viewBox="0 0 24 24"><path d="M4 3.5h12l4 4v13H4z"/><path d="M16 3.5v4h4M7 12h10M7 16h10M7 8h5"/></svg><span>Diário de Obra</span></button>
-    <button class="drawer-btn" id="btnPlanoMestre" data-a="tab" data-id="planoMestre" type="button"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h5M7 12h8M7 16h4M16 8h1M18 12h1M15 16h3"/></svg><span>Plano Mestre da Obra</span></button>
+    <button class="drawer-btn" id="btnConfig" data-a="tab" data-id="config" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></svg><span>Configurações</span></button>
   </nav>
   <div class="drawer-bottom">
-    <div class="version">Versão 2.1.0 • Plano Mestre integrado</div>
+    <div class="version">Versão 2.2.0 • Acesso por perfil</div>
     <div class="status-box"><div class="status-row"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg><span id="tSb">Verificando...</span><b id="dSb"></b></div></div>
   </div>
 </aside>
@@ -510,7 +513,7 @@ td{border-color:rgba(119,158,187,.18)}
 <div class="act"><select id="obraSel"></select><button class="ok" data-a="newObra">+ Nova Obra</button><button class="sec2" data-a="editObra">Editar Obra</button></div></header>
 <nav class="module-tabs" id="nav" aria-label="Módulos"></nav>
 <div id="view"></div></main></div>
-<div class="modal" id="modal"><div class="mbox"><h2 id="mt"></h2><div id="mb"></div><div class="mf"><button class="sec2" id="mc">Fechar</button><button class="ok" id="ms">Salvar</button></div></div></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mbox"><h2 id="mt"></h2><div id="mb"></div><div class="mf"><button class="sec2" id="mc">Fechar</button><button class="ok" id="ms">Salvar</button></div></div></div>
 
 <script>
 "use strict";
@@ -519,8 +522,8 @@ const esc=v=>String(v??"").replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&
 const num=v=>Number(v)||0,fmt=v=>num(v).toLocaleString("pt-BR",{maximumFractionDigits:2}),money=v=>num(v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const today=()=>new Date().toISOString().slice(0,10),uid=()=>crypto.randomUUID();
 const T=['obras','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas'];const OPT=['lancamentos_instalacao','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto'];
-let sb=null;const K={u:localStorage.getItem('ado_sb_url')||'',k:localStorage.getItem('ado_sb_key')||''};
-if(K.u&&K.k&&window.supabase)sb=supabase.createClient(K.u,K.k);
+let sb=null;const K=Object.freeze({u:window.ADO_CONFIG?.url||'',k:window.ADO_CONFIG?.publishableKey||''});
+if(K.u&&K.k&&window.supabase)sb=supabase.createClient(K.u,K.k,{auth:{storageKey:'ado-auth-session-v22',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 const S={db:Object.fromEntries(T.map(t=>[t,[]])),obra:localStorage.getItem('ado_obra')||'',tab:decodeURIComponent(location.hash.slice(1))||((K.u&&K.k)||localStorage.getItem('ado_local')?'dashboard':'config'),sub:'fem',q:'',period:'mensal',cols:{dim:true,fem:true,fab:true,inst:true},med:{id:localStorage.getItem('ado_medicao_id')||'',q:''}};
 const TITLES={dashboard:['Painel Geral de Produção','Visão consolidada do acompanhamento da obra.'],producao:['Produção e Instalação','Itens, tipologias, quantitativos e acompanhamento físico.'],liberacao:['Avanço de Liberação','Liberação, fabricação e instalação.'],medicoes:['Boletim de Medição','Medições e acompanhamento financeiro.'],recebimento:['Recebimento de Materiais','Entradas e controle dos materiais recebidos.'],custos:['Centro de Custos','Lançamentos e custos da obra.'],colaboradores:['Colaboradores','Equipe e vínculos das obras.'],agenda:['Agenda de Obras','Visitas, entregas, medições e compromissos das obras.'],diarioObra:['Diário de Obra','Registro diário de serviços, ocorrências, condições climáticas e relatório fotográfico.'],planoMestre:['Plano Mestre da Obra','EAP, fases, tarefas, marcos, dependências e cronograma Gantt.'],pagamento:['Pagamento de Produção','Lançamentos por m² instalado, resumo por colaborador e valores pagos.'],graficos:['Gráficos & Relatórios','Indicadores e relatórios.'],config:['Configurações','Supabase, backup e dados.']};
 const NAV=[['sec','Módulos'],['dashboard','🏠 Painel Geral de Produção'],['producao','▦ Produção e Instalação'],['liberacao','🔓 Avanço de Liberação'],['medicoes','💲 Boletim de Medição'],['recebimento','📦 Recebimento de Materiais'],['custos','🧾 Centro de Custos'],['colaboradores','👥 Colaboradores'],['graficos','📊 Gráficos & Relatórios'],['sec','Administração'],['config','⚙ Configurações']];
@@ -528,16 +531,18 @@ const NAV=[['sec','Módulos'],['dashboard','🏠 Painel Geral de Produção'],['
 /* ---------- dados ---------- */
 const local=()=>localStorage.setItem('ado_local',JSON.stringify(S.db));
 async function loadAll(){
-  if(sb){for(const t of T){const{data,error}=await sb.from(t).select('*');if(error){if(OPT.includes(t)){S.db[t]=[];S.warn=(S.warn||'')+t+': '+error.message+'  ';continue}throw new Error(t+': '+error.message)}S.db[t]=data||[];}await diaryLoadRemote();}
+  if(sb){for(const t of T){if(!ADOAccess.canRead(t)){S.db[t]=[];continue;}const{data,error}=await sb.from(t).select('*');if(error){if(OPT.includes(t)){S.db[t]=[];S.warn=(S.warn||'')+t+': '+error.message+'  ';continue}throw new Error(t+': '+error.message)}S.db[t]=data||[];}await diaryLoadRemote();}
   else{const r=JSON.parse(localStorage.getItem('ado_local')||'{}');T.forEach(t=>S.db[t]=r[t]||[]);}
   hydrateMeasurementMetadata();
   if(!S.db.obras.some(o=>o.id===S.obra))S.obra=S.db.obras[0]?.id||'';
 }
 async function save(t,row){
+  ADOAccess.assertWrite(t);
   if(sb){const{error}=await sb.from(t).upsert(row);if(error)throw new Error(error.message);}
   const i=S.db[t].findIndex(x=>x.id===row.id);i>=0?S.db[t][i]=row:S.db[t].push(row);if(!sb)local();
 }
 async function saveMany(t,rows){
+  ADOAccess.assertWrite(t);
   if(sb){const{error}=await sb.from(t).insert(rows);if(error)throw new Error(error.message);}
   S.db[t].push(...rows);if(!sb)local();
 }
@@ -545,7 +550,7 @@ const MED_META_KEY='ado_medicao_meta_v1';
 function readMedMeta(){try{return JSON.parse(localStorage.getItem(MED_META_KEY)||'{}')||{}}catch{return {}}}
 function writeMedMeta(id,values){const meta=readMedMeta();meta[id]={...(meta[id]||{}),...values};try{localStorage.setItem(MED_META_KEY,JSON.stringify(meta))}catch(e){console.warn('Não foi possível guardar metadados locais da medição.',e)}}
 function hydrateMeasurementMetadata(){const meta=readMedMeta(),base=S.db.medicoes||[];if(sb&&base.length){S.medMetadataLocalFallback=!(Object.prototype.hasOwnProperty.call(base[0],'periodo_inicio')&&Object.prototype.hasOwnProperty.call(base[0],'periodo_fim')&&Object.prototype.hasOwnProperty.call(base[0],'medicao_final'))}S.db.medicoes=base.map(m=>{const v=meta[m.id]||{};return{...m,periodo_inicio:m.periodo_inicio??v.periodo_inicio??null,periodo_fim:m.periodo_fim??v.periodo_fim??null,medicao_final:m.medicao_final??v.medicao_final??false}})}
-async function saveManyUpsert(t,records){if(!records.length)return;if(sb){const{error}=await sb.from(t).upsert(records);if(error)throw new Error(error.message)}for(const row of records){const i=S.db[t].findIndex(x=>x.id===row.id);i>=0?S.db[t][i]=row:S.db[t].push(row)}if(!sb)local()}
+async function saveManyUpsert(t,records){ADOAccess.assertWrite(t);if(!records.length)return;if(sb){const{error}=await sb.from(t).upsert(records);if(error)throw new Error(error.message)}for(const row of records){const i=S.db[t].findIndex(x=>x.id===row.id);i>=0?S.db[t][i]=row:S.db[t].push(row)}if(!sb)local()}
 async function saveMedicao(m){
   const enriched={...m,periodo_inicio:m.periodo_inicio||null,periodo_fim:m.periodo_fim||null,medicao_final:Boolean(m.medicao_final)};
   try{await save('medicoes',enriched);const meta=readMedMeta();delete meta[m.id];try{localStorage.setItem(MED_META_KEY,JSON.stringify(meta))}catch{};const i=S.db.medicoes.findIndex(x=>x.id===m.id);if(i>=0)S.db.medicoes[i]={...S.db.medicoes[i],...enriched};}
@@ -561,27 +566,24 @@ async function saveMedicao(m){
 function datePlus(iso,days){if(!iso)return '';const d=new Date(`${iso}T00:00:00`);if(Number.isNaN(d.getTime()))return '';d.setDate(d.getDate()+days);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
 function measurementDefaults(m){const ms=rows('medicoes').filter(x=>num(x.numero)<num(m.numero)).sort((a,b)=>num(a.numero)-num(b.numero));const prev=ms[ms.length-1];const start=m.periodo_inicio||datePlus(prev?.periodo_fim||prev?.data_medicao,1)||m.data_medicao||today();const end=m.periodo_fim||m.data_medicao||today();return{start,end}}
 function localeNum(value){let s=String(value??'').trim().replace(/[R$\s]/g,'');if(!s)return 0;if(s.includes(',')&&s.includes('.'))s=s.replace(/\./g,'').replace(',','.');else if(s.includes(','))s=s.replace(',','.');const n=Number(s);return Number.isFinite(n)?n:0}
-async function del(t,id){
-  if(t==='pagamentos_producao')for(const c of S.db.lancamentos_cc.filter(c=>String(c.documento||'').startsWith('PGPROD:'+id+':')))await del('lancamentos_cc',c.id);
-  if(sb){const{error}=await sb.from(t).delete().eq('id',id);if(error)throw new Error(error.message);}
-  S.db[t]=S.db[t].filter(x=>x.id!==id);
-  if(t==='obras'){['itens_producao','recebimentos','medicoes','lancamentos_cc'].forEach(k=>S.db[k]=S.db[k].filter(x=>x.obra_id!==id));}
-  if(t==='itens_producao')S.db.lancamentos_instalacao=S.db.lancamentos_instalacao.filter(x=>x.item_id!==id);
-  if(t==='medicoes')S.db.medicao_itens=S.db.medicao_itens.filter(x=>x.medicao_id!==id);
-  if(!sb)local();
-}
+async function del(t,id){return ADOAccess.remove(t,[id],{confirm:false});}
 const O=()=>S.db.obras.find(o=>o.id===S.obra),rows=t=>S.db[t].filter(x=>x.obra_id===S.obra),items=()=>rows('itens_producao');
 const unit=x=>num(x.area_unitaria_m2)||num(x.largura_m)*num(x.altura_m);
 const areaT=x=>num(x.area_total_m2)||num(x.quantidade)*unit(x);
 
 /* ---------- UI base ---------- */
+let modalReturnFocus=null;
 function openModal(title,html,onSave){
+  modalReturnFocus=document.activeElement;
   $('.mbox').className='mbox';
   $('#mt').textContent=title;$('#mb').innerHTML=html;$('#modal').classList.add('open');
   $('#ms').style.display=onSave?'':'none';
+  $('#ms').textContent='Salvar';$('#ms').disabled=false;
+  queueMicrotask(()=>{const first=$('#mb input:not([disabled]),#mb select:not([disabled]),#mb button:not([disabled])')||$('#mc');first.focus();});
   $('#ms').onclick=async()=>{try{await onSave();closeModal();render();}catch(e){alert('Erro: '+e.message)}};
 }
-const closeModal=()=>$('#modal').classList.remove('open');$('#mc').onclick=closeModal;
+const closeModal=()=>{$('#modal').classList.remove('open');document.dispatchEvent(new Event('ado:modalclosed'));if(modalReturnFocus?.isConnected)modalReturnFocus.focus();};$('#mc').onclick=closeModal;
+document.addEventListener('keydown',e=>{if(!$('#modal').classList.contains('open'))return;if(e.key==='Escape'){e.preventDefault();$('#mc').click();return;}if(e.key!=='Tab')return;const focusable=$$('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href]', $('#modal')).filter(n=>n.offsetParent!==null);if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
 const fld=(f,v)=>{const id='f_'+f.k;let inp;
   if(f.t==='select')inp=`<select id="${id}">${f.o.map(([a,b])=>`<option value="${esc(a)}" ${String(a)===String(v??'')?'selected':''}>${esc(b)}</option>`).join('')}</select>`;
   else inp=`<input id="${id}" type="${f.t||'text'}" value="${esc(v??(f.d??''))}" ${f.t==='number'?'step="any"':''}>`;
@@ -879,7 +881,7 @@ function vGraficos(){
   <div class="card"><div class="tb" style="justify-content:space-between"><h3 style="margin:0">INSTALAÇÃO POR PERÍODO</h3><select id="period">${['semanal','quinzenal','mensal','anual'].map(p=>`<option ${S.period===p?'selected':''}>${p}</option>`).join('')}</select></div>${evoChart(R,tot,mx,m.area)}</div>
   <div class="card"><div class="tb"><h3 style="margin:0">RELATÓRIO DE LANÇAMENTOS DE INSTALAÇÃO</h3><button class="sec2" onclick="print()">🖨 Imprimir</button></div>${tbl(['Data','Referência','Tipologia','Qtd instalada','Área instalada'],L.sort((a,b)=>a.data.localeCompare(b.data)).map(l=>`<tr><td>${new Date(l.data+'T00:00:00').toLocaleDateString('pt-BR')}</td><td>${esc(l.ref)}</td><td>${esc(l.tip)}</td><td class="n">${fmt(l.qtd)}</td><td class="n">${fmt(l.m2)} m²</td></tr>`).join(''))}</div>`;
 }
-function vConfig(){return `<div class="card"><h3 style="margin-top:0">Conexão Supabase</h3><div class="fg"><div><label>Project URL</label><input id="cu" value="${esc(K.u)}" placeholder="https://xxxx.supabase.co"></div><div><label>anon key</label><input id="ck" value="${esc(K.k)}"></div></div><div class="tb" style="margin-top:10px"><button data-a="saveCfg">Salvar e reconectar</button><span class="muted">Status: ${sb?'Supabase configurado':'Modo local (navegador)'}</span></div></div>
+function vConfig(){return `${ADOAccess.connectionView()}
  <div class="card"><h3 style="margin-top:0">Backup</h3><div class="tb"><button class="sec2" data-a="exp">Exportar JSON</button><button class="sec2" data-a="imp">Importar JSON</button><input type="file" id="impf" accept=".json" hidden></div><p class="muted">A importação adiciona/atualiza registros por id.</p></div>
  <div class="card"><h3 style="margin-top:0">Obras</h3>${tbl(['Código','Nome','Cliente','Status','Ações'],S.db.obras.map(o=>`<tr><td>${esc(o.codigo||'')}</td><td>${esc(o.nome)}</td><td>${esc(o.cliente)}</td><td>${esc(o.status)}</td><td>${btns('obras',o.id)}</td></tr>`).join(''))}</div>`;}
 
@@ -1077,8 +1079,8 @@ function diaryAll(){const loc=diaryLocal();if(!diaryRemote())return loc;const id
 function diaryIsPending(id){return diaryRemote()&&diaryLocal().some(x=>x.id===id)}
 function diaryToRow(d){return{id:d.id,obra_id:d.obra_id||null,numero:d.numero||null,data:d.data||null,responsavel:d.responsavel||null,dados:d,atualizado_em:d.atualizado_em||new Date().toISOString()}}
 function diaryFromRow(r){return diaryNorm({...(r.dados||{}),id:r.id,obra_id:r.obra_id})}
-async function diaryLoadRemote(){S.diaryRemote=[];S.diaryRemoteOk=false;S.diaryErr='';if(!sb)return;const{data,error}=await sb.from(DIARY_TABLE).select('*');if(error){S.diaryErr=error.message;return}S.diaryRemote=(data||[]).map(diaryFromRow);S.diaryRemoteOk=true}
-async function diaryUpsertRemote(d){const{error}=await sb.from(DIARY_TABLE).upsert(diaryToRow(d));if(error)throw new Error(error.message);const i=S.diaryRemote.findIndex(x=>x.id===d.id);i>=0?S.diaryRemote[i]=d:S.diaryRemote.push(d)}
+async function diaryLoadRemote(){S.diaryRemote=[];S.diaryRemoteOk=false;S.diaryErr='';if(!sb||!ADOAccess.canRead(DIARY_TABLE))return;const{data,error}=await sb.from(DIARY_TABLE).select('*');if(error){S.diaryErr=error.message;return}S.diaryRemote=(data||[]).map(diaryFromRow);S.diaryRemoteOk=true}
+async function diaryUpsertRemote(d){ADOAccess.assertWrite(DIARY_TABLE);const{error}=await sb.from(DIARY_TABLE).upsert(diaryToRow(d));if(error)throw new Error(error.message);const i=S.diaryRemote.findIndex(x=>x.id===d.id);i>=0?S.diaryRemote[i]=d:S.diaryRemote.push(d)}
 function diaryStatusHtml(){
   const n=diaryLocal().length;
   if(!sb)return `<p class="muted" data-testid="diary-storage-status">Modo local (sem Supabase): os diários ficam salvos neste navegador. Use “Exportar arquivo” para backup e “Importar arquivo” para levar os diários a outro computador.</p>`;
@@ -1219,6 +1221,8 @@ function googleCalendarHelp(){
 
 /* ---------- render ---------- */
 function render(){
+  if(!ADOAccess.ready()){ADOAccess.showLogin();return;}
+  if(!ADOAccess.canView(S.tab))S.tab=Object.keys(ADOAccess.modules).find(k=>ADOAccess.canView(k))||'dashboard';
   const _ps=$('#pmxScroll');if(_ps){S.pmSL=_ps.scrollLeft;S.pmST=_ps.scrollTop}
   if(!VIEWS[S.tab])S.tab='dashboard';
   const pill=(k,l)=>`<button class="mtab ${S.tab===k?'active':''}" data-a="tab" data-id="${k}">${l}</button>`;
@@ -1242,13 +1246,14 @@ function render(){
   document.querySelectorAll('[data-pgpago]').forEach(e=>e.onchange=ev=>pgSetPago(e.dataset.pgpago,ev.target.value));
   document.querySelectorAll('[data-pgf]').forEach(e=>e.onchange=ev=>{PG()[e.dataset.pgf]=ev.target.value;render()});
   if(S.tab==='custos'&&CC().sub==='geral')bindCCChartInteractions();
+  ADOAccess.decorate();
   document.querySelectorAll('[data-med-select]').forEach(e=>e.onchange=ev=>{MED().id=ev.target.value;try{localStorage.setItem('ado_medicao_id',MED().id)}catch{};render()});
   document.querySelectorAll('[data-med-field]').forEach(e=>e.onchange=async ev=>{const m=S.db.medicoes.find(x=>x.id===MED().id);if(!m)return;const key=ev.target.dataset.medField,value=ev.target.value||null;m[key]=value;if(m.periodo_inicio&&m.periodo_fim&&m.periodo_inicio>m.periodo_fim){alert('A data inicial não pode ser posterior à data final.');render();return}try{await saveMedicao(m);render()}catch(err){alert('Não foi possível salvar o período: '+err.message)}});
   document.querySelectorAll('[data-med-notes]').forEach(e=>e.onchange=async()=>{const m=S.db.medicoes.find(x=>x.id===MED().id);if(m){m.consideracoes=e.value;try{await saveMedicao(m)}catch(err){alert('Não foi possível salvar as considerações: '+err.message)}}});
   document.querySelectorAll('[data-med-search]').forEach(e=>e.oninput=ev=>{MED().q=ev.target.value;const pos=e.selectionStart;render();const n=$('[data-med-search]');if(n){n.focus();n.setSelectionRange(pos,pos)}});
 }
 $('#obraSel').onchange=e=>{S.obra=e.target.value;localStorage.setItem('ado_obra',S.obra);render()};
-window.onhashchange=()=>{S.tab=decodeURIComponent(location.hash.slice(1))||'dashboard';render()};
+window.onhashchange=()=>{const tab=decodeURIComponent(location.hash.slice(1))||'dashboard';A.tab(tab).catch(err=>{history.replaceState(null,'','#'+S.tab);alert(err.message);});};
 
 /* ---------- Impressão isolada + arraste do cronograma ---------- */
 let pmDragId=null,pmPrintCleanup=null;
@@ -1262,7 +1267,7 @@ function pmStartPrint(mode){
   setTimeout(()=>{if(pmPrintCleanup)clear();},1500);
 }
 function pmShiftDate(date,days){if(!date)return date;const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
-async function pmReorderTasks(sourceId,targetId){
+async function pmReorderTasks(sourceId,targetId){ADOAccess.assertWrite('eap_tarefas');
   if(!sourceId||!targetId||sourceId===targetId)return;
   const all=pmForObra(),src=all.find(t=>t.id===sourceId),dst=all.find(t=>t.id===targetId);
   if(!src||!dst)return;
@@ -1336,7 +1341,7 @@ const A={
  agmes:d=>{d=Number(d);const a=AG(),[y,m]=a.mes.split('-').map(Number),n=d?new Date(y,m-1+d,1):new Date();a.mes=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');render()},
  pgprint:()=>window.print(),
  pghide:async id=>{const x=S.db.pagamentos_producao.find(r=>r.id===id);try{await save('pagamentos_producao',{...x,oculto:!x.oculto});render()}catch(e){alert('Falha: '+e.message)}},
- ccsub:id=>{CC().sub=id;render()},ccdim:id=>{CC().dim=id;render()},ccclear:()=>{Object.assign(CC(),{o:'',e:'',m:'',d1:'',d2:''});render()},
+ ccsub:async id=>{if(!await ADOAccess.guard('sub',id))return;CC().sub=id;render()},ccdim:id=>{CC().dim=id;render()},ccclear:()=>{Object.assign(CC(),{o:'',e:'',m:'',d1:'',d2:''});render()},
  medselect:async id=>{MED().id=id;try{localStorage.setItem('ado_medicao_id',id)}catch{};render()},
  medprev:()=>{const ms=rows('medicoes').sort((a,b)=>num(a.numero)-num(b.numero)),i=ms.findIndex(x=>x.id===MED().id);if(i>0){MED().id=ms[i-1].id;try{localStorage.setItem('ado_medicao_id',MED().id)}catch{};render()}},
  mednext:()=>{const ms=rows('medicoes').sort((a,b)=>num(a.numero)-num(b.numero)),i=ms.findIndex(x=>x.id===MED().id);if(i>=0&&i<ms.length-1){MED().id=ms[i+1].id;try{localStorage.setItem('ado_medicao_id',MED().id)}catch{};render()}},
@@ -1352,7 +1357,7 @@ const A={
   nw=launches().filter(l=>String(l.data).slice(0,7)===p.mes&&!have.has(l.item_id+'|'+l.data)).map(l=>({id:uid(),obra_id:S.obra,data:l.data,item_id:l.item_id,material:(l.ref||'')+(l.tip?' - '+l.tip:''),instalacao_m2:+l.m2.toFixed(2),taxa_prof:num(last.taxa_prof)||6,taxa_ajud:num(last.taxa_ajud)||4,profissionais:[],ajudantes:[],importado:true}));
   if(!nw.length)return alert('Nenhuma instalação nova neste mês para importar.');try{await saveMany('pagamentos_producao',nw);alert(nw.length+' lançamento(s) importado(s). Informe os profissionais e ajudantes em Editar.');render()}catch(e){alert('Falha: '+e.message)}},
  pgpago:async id=>{const p=PG(),cur=S.db.pagamentos_pagos.find(x=>x.colaborador_id===id&&x.mes===p.mes),v=prompt('Valor pago neste mês (R$):',cur?cur.valor_pago:'0');if(v===null)return;const o=cur?{...cur}:{id:uid(),colaborador_id:id,mes:p.mes};o.valor_pago=num(String(v).replace(',','.'));try{await save('pagamentos_pagos',o);render()}catch(e){alert('Falha: '+e.message)}},
- tab:id=>{if(S.tab==='diarioObra'&&id!=='diarioObra')diaryCameraStop();S.tab=id;S.q='';history.replaceState(null,'','#'+id);$('#drawer').classList.remove('open');render()},
+ tab:async id=>{if(!await ADOAccess.guard('tab',id))return;if(S.tab==='diarioObra'&&id!=='diarioObra')diaryCameraStop();S.tab=id;S.q='';history.replaceState(null,'','#'+id);$('#drawer').classList.remove('open');render()},
  sub:id=>{S.sub=id;S.tab='liberacao';S.q='';$('#drawer').classList.remove('open');render()},
  collapse:()=>$('#shell').classList.toggle('drawer-collapsed'),
  menu:()=>$('#drawer').classList.toggle('open'),
@@ -1386,7 +1391,7 @@ const A={
  diarySave:async()=>{const d=diaryCollect();if(!d.data)throw new Error('Informe a data do diário.');if(!d.responsavel)throw new Error('Informe o responsável no dia.');localStorage.setItem('ado_diario_responsavel',d.responsavel);let sent=false;try{sent=await diaryStore(d)}finally{render()}alert(sent?'Diário salvo no Supabase.':(sb?'Diário salvo apenas neste navegador: a tabela diario_obra ainda não está disponível no Supabase (execute diario_obra.sql).':'Diário salvo neste navegador (modo local, sem Supabase). Use “Exportar arquivo” para fazer backup.'))},
  diarySync:async()=>{if(!diaryRemote())throw new Error('A tabela diario_obra do Supabase não está disponível.');const pend=diaryLocal();let ok=0;const fail=[];for(const d of pend){try{await diaryUpsertRemote(diaryNorm(d));diaryLocalRemove(d.id);ok++}catch(e){fail.push('Nº '+(d.numero||'?')+' ('+(d.data||'sem data')+'): '+e.message)}}render();alert(ok+' diário(s) enviado(s) ao Supabase.'+(fail.length?'\nNão enviados (continuam neste navegador):\n'+fail.join('\n'):''))},
  diaryLoad:(id)=>{const d=diaryAll().find(x=>x.id===id);if(d){S.diaryList=false;diaryRedraw(diaryNorm({...d}),0)}},
- diaryDelete:async(id)=>{if(!confirm('Excluir este diário e as fotos associadas?'))return;if(diaryRemote()&&S.diaryRemote.some(x=>x.id===id)){const{error}=await sb.from(DIARY_TABLE).delete().eq('id',id);if(error)throw new Error('Não foi possível excluir no Supabase: '+error.message);S.diaryRemote=S.diaryRemote.filter(x=>x.id!==id)}diaryLocalRemove(id);if(S.diaryDraft?.id===id)S.diaryDraft=null;render()},
+ diaryDelete:async(id)=>{await ADOAccess.remove('diario_obra',[id]);},
  diaryDeleteCur:()=>{const id=S.diaryDraft?.id;if(!id||!diaryAll().some(x=>x.id===id))return alert('Este diário ainda não foi salvo.');A.diaryDelete(id)},
  diaryExport:()=>diaryDownload(),
  diaryImport:()=>$('#diaryImportFile').click(),
@@ -1395,11 +1400,13 @@ const A={
  weatherFetch:async()=>{try{await weatherFetch()}catch(err){S.weather={...(S.weather||{}),city:$('#weatherCity')?.value||'',result:'<p style=\"color:#fca5a5\">Falha ao consultar previsão. Verifique a cidade e a conexão com a internet.</p>'};render();throw err}},
  googleCalendarExport:()=>googleCalendarExport(),
  googleCalendarHelp:()=>googleCalendarHelp(),
- saveCfg:()=>{localStorage.setItem('ado_sb_url',$('#cu').value.trim());localStorage.setItem('ado_sb_key',$('#ck').value.trim());location.reload()},
+ saveCfg:()=>{throw new Error('Conexão nativa bloqueada.');},
+ accessAdmin:()=>ADOAccess.admin(),accessLogout:()=>ADOAccess.logout(),bulkDelete:()=>ADOAccess.bulkDelete(),
+ pmView:id=>{const t=pmAll().find(x=>x.id===id);if(t)openModal('Detalhes da atividade',`<h3>${esc(t.nome)}</h3><p>${esc(t.data_inicio||'—')} → ${esc(t.data_fim||'—')}</p><p>Responsável: ${esc(t.responsavel||'—')}</p><p>Avanço: ${fmt(t.percentual)}%</p><p>${esc(t.observacoes||'')}</p>`,null);},
  pmNew:()=>pmOpenTask(),
  pmEdit:async id=>{const t=pmAll().find(x=>x.id===id);if(t)pmOpenTask(t);},
  pmDone:async id=>{const a=pmAll(),t=a.find(x=>x.id===id);if(!t)return;t.percentual=num(t.percentual)>=100?0:100;t.status=t.percentual>=100?'Concluída':(t.percentual>0?'Em andamento':'Planejada');t.atualizado_em=new Date().toISOString();await save('eap_tarefas',pmToDB(t));render();},
- pmDelete:async id=>{const a=pmAll(),t=a.find(x=>x.id===id);if(!t)return;if(a.some(x=>x.pai_id===id)){alert('Este item possui subitens. Realoque ou exclua os subitens antes de excluir a fase.');return;}if(!confirm(`Excluir "${t.nome}" do Plano Mestre?`))return;for(const x of a.filter(y=>y.predecessora_id===id)){x.predecessora_id=null;await save('eap_tarefas',pmToDB(x));}await del('eap_tarefas',id);render();},
+ pmDelete:async id=>{await ADOAccess.remove('eap_tarefas',[id]);},
  pmExport:()=>{const rows=pmTree(pmForObra()).map(t=>({WBS:t.wbs,Codigo:t.codigo,Tipo:t.tipo,Nome:t.nome,Pai:t.pai_id||'',Predecessora:t.predecessora_id||'',Inicio:t.data_inicio||'',Termino:t.data_fim||'',Responsavel:t.responsavel||'',Avanco:t.percentual,Status:pmTaskStatus(t),CustoPrevisto:t.custo_previsto,CustoReal:t.custo_real,Observacoes:t.observacoes||''}));dl('Plano_Mestre_'+(O()?.nome||'Obra').replace(/[^a-z0-9_-]+/gi,'_')+'.csv',[Object.keys(rows[0]||{}).join(';'),...rows.map(r=>Object.values(r).map(v=>'\"'+String(v??'').replace(/\"/g,'\"\"')+'\"').join(';'))].join('\\n'),'text/csv');},
  pmPrintTasks:()=>pmStartPrint('tasks'),
  pmPrintGantt:()=>pmStartPrint('gantt'),
@@ -1422,8 +1429,8 @@ document.addEventListener('change',async e=>{
   if(e.target?.id==='diaryImportFile'){try{const j=JSON.parse(await e.target.files[0].text()),arr=Array.isArray(j)?j:(j.diarios||[j]);let n=0,pend=0;for(const r0 of arr){if(!r0||typeof r0!=='object')continue;const r=diaryNorm({...r0,id:r0.id||uid(),obra_id:r0.obra_id||S.obra});if(diaryRemote()){try{await diaryUpsertRemote(r);diaryLocalRemove(r.id)}catch{diaryLocalSet(r);pend++}}else diaryLocalSet(r);n++}e.target.value='';render();alert(n+' diário(s) importado(s).'+(diaryRemote()?' '+(n-pend)+' enviado(s) ao Supabase'+(pend?'; '+pend+' ficaram pendentes neste navegador.':'.'):''))}catch(err){alert('Arquivo inválido: '+err.message)}}
   if(e.target?.dataset&&'agg' in e.target.dataset)localStorage.setItem('ado_ag_google',e.target.checked?'1':'0');
 });
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;try{await A[b.dataset.a]?.(b.dataset.id,b)}catch(err){alert('Erro: '+err.message)}});
-loadAll().then(render).catch(e=>{alert('Falha ao carregar do Supabase: '+e.message+'\nVerifique se rodou o SQL e se URL/chave estão corretas.');render()});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;try{if(!await ADOAccess.guard(b.dataset.a,b.dataset.id,b))return;await A[b.dataset.a]?.(b.dataset.id,b)}catch(err){alert('Erro: '+err.message)}});
+ADOAccess.start().catch(e=>ADOAccess.showLogin(e.message));
 </script>
 </body>
 </html>

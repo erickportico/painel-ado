@@ -39,7 +39,15 @@ app.use(express.json({ limit: "30mb" }));
 app.get("/", (_req, res) => {
   res.sendFile(path.join(ROOT, "painel_ado.html"));
 });
-app.use(express.static(ROOT, { index: false }));
+// The secured desktop interface uses Supabase directly; legacy admin APIs are disabled.
+const securedDesktop = true; // ADO 2.2: as APIs administrativas legadas não fazem parte da interface autenticada.
+if (securedDesktop) {
+  app.use("/api", (req, res, next) => req.path === "/health" ? next() : res.status(404).json({ ok: false, error: "API local indisponível nesta versão autenticada" }));
+  const publicFiles = new Set(["/painel_ado.html", "/ado-config.js", "/ado-access.js", "/ado-access.css", "/ado-background.jpg", "/ado-logo-clean.png", "/ado-logo-main.png", "/ado-login-obra.png", "/vendor/supabase.js"]);
+  app.use((req, res, next) => publicFiles.has(req.path) ? express.static(ROOT, { index: false })(req, res, next) : next());
+} else {
+  app.use(express.static(ROOT, { index: false }));
+}
 
 const SUPABASE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY ||

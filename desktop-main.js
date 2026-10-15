@@ -17,6 +17,7 @@ const envPath = envCandidates.find(candidate => fs.existsSync(candidate)) || env
 process.env.ADO_ENV_FILE = envPath;
 process.env.ADO_DATA_DIR = path.join(portableDir, ".painel-ado-data");
 process.env.HOST = "127.0.0.1";
+process.env.ADO_REQUIRE_AUTH = "1";
 // localStorage pertence à origem (inclusive a porta); mantê-la fixa preserva os dados.
 process.env.PORT = "38771";
 

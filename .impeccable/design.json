@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-14T04:42:44.831496+00:00",
-  "title": "Design System: Painel ADO — Plano Mestre",
+  "generatedAt": "2026-10-14T16:19:24.901Z",
+  "title": "Design System: Painel ADO — Plano Mestre e acesso 2.2",
   "extensions": {
     "colorMeta": {
       "p-bg": {
@@ -163,6 +163,94 @@
       "bar-base": {
         "role": "neutral",
         "displayName": "bar-base"
+      },
+      "auth-navy": {
+        "role": "neutral",
+        "displayName": "Marinho de entrada"
+      },
+      "auth-input-bg": {
+        "role": "neutral",
+        "displayName": "Campo de login"
+      },
+      "auth-input-border": {
+        "role": "neutral",
+        "displayName": "Borda do campo de login"
+      },
+      "auth-muted": {
+        "role": "neutral",
+        "displayName": "Texto de apoio do acesso"
+      },
+      "auth-label": {
+        "role": "neutral",
+        "displayName": "Rótulo do acesso"
+      },
+      "auth-placeholder": {
+        "role": "neutral",
+        "displayName": "Placeholder do acesso"
+      },
+      "auth-focus": {
+        "role": "secondary",
+        "displayName": "Foco do acesso"
+      },
+      "auth-error": {
+        "role": "secondary",
+        "displayName": "Erro do login"
+      },
+      "auth-hover": {
+        "role": "primary",
+        "displayName": "Azul do login em hover"
+      },
+      "auth-footer": {
+        "role": "neutral",
+        "displayName": "Rodapé do login"
+      },
+      "admin-tab-bg": {
+        "role": "neutral",
+        "displayName": "Aba administrativa"
+      },
+      "admin-tab-border": {
+        "role": "neutral",
+        "displayName": "Borda da aba administrativa"
+      },
+      "admin-tab-text": {
+        "role": "neutral",
+        "displayName": "Texto da aba administrativa"
+      },
+      "admin-divider": {
+        "role": "neutral",
+        "displayName": "Divisor de contas e eventos"
+      },
+      "admin-role-bg": {
+        "role": "neutral",
+        "displayName": "Fundo da tag de perfil"
+      },
+      "admin-role-text": {
+        "role": "neutral",
+        "displayName": "Texto da tag de perfil"
+      },
+      "admin-permission-border": {
+        "role": "neutral",
+        "displayName": "Borda da permissão"
+      },
+      "admin-permission-text": {
+        "role": "neutral",
+        "displayName": "Texto da permissão"
+      },
+      "access-modal-bg": {
+        "role": "neutral",
+        "displayName": "Superfície da modal de acesso"
+      },
+      "access-modal-backdrop": {
+        "role": "neutral",
+        "displayName": "Backdrop da modal"
+      },
+      "bulk-bg": {
+        "role": "neutral",
+        "displayName": "Faixa de seleção em lote"
+      },
+      "button-danger": {
+        "role": "secondary",
+        "displayName": "Ação destrutiva herdada"
       }
     },
     "typographyMeta": {
@@ -197,6 +285,34 @@
       "gantt-label": {
         "displayName": "gantt-label",
         "purpose": "Texto dentro da barra."
+      },
+      "auth-headline": {
+        "displayName": "Título de entrada",
+        "purpose": "Bem-vindo ao ADO; reduz para 28px no breakpoint de acesso."
+      },
+      "auth-body": {
+        "displayName": "Apoio do login",
+        "purpose": "Descrição sob o título do formulário."
+      },
+      "auth-field": {
+        "displayName": "Campo do login",
+        "purpose": "E-mail e senha, com peso normal."
+      },
+      "auth-label": {
+        "displayName": "Rótulo do login",
+        "purpose": "Rótulos externos E-mail e Senha."
+      },
+      "auth-action": {
+        "displayName": "Ação de entrada",
+        "purpose": "Entrar no painel e estado Entrando…."
+      },
+      "auth-caption": {
+        "displayName": "Legenda da fotografia",
+        "purpose": "Texto em destaque sobre a obra fornecida pelo usuário."
+      },
+      "admin-role": {
+        "displayName": "Perfil de acesso",
+        "purpose": "Tag informativa de administrador, usuario ou visitante."
       }
     },
     "shadows": [
@@ -246,6 +362,11 @@
         "name": "chevron-transition",
         "value": "transform .16s cubic-bezier(.23,1,.32,1)",
         "purpose": "Expandir ou recolher árvore."
+      },
+      {
+        "name": "auth-login-pressed",
+        "value": "transform:scale(.985)",
+        "purpose": "Compressão da ação Entrar no painel; removida em prefers-reduced-motion:reduce. Não há transição de entrada."
       }
     ],
     "breakpoints": [
@@ -256,6 +377,10 @@
       {
         "name": "compact-plano-mestre",
         "value": "900px"
+      },
+      {
+        "name": "compact-access",
+        "value": "780px"
       }
     ]
   },
@@ -331,17 +456,74 @@
       "description": "Recipiente rolável da tabela e do cronograma.",
       "html": "<div class=\"ds-schedule\"><div class=\"ds-schedule-head\">Atividades e cronograma</div></div>",
       "css": ".ds-schedule{position:relative;min-height:300px;overflow:auto;background:#1a1e25;border:1px solid #2a303a;border-radius:12px;color:#e8ebf0;font-family:\"Segoe UI\",Arial,sans-serif;font-variant-numeric:tabular-nums}.ds-schedule-head{position:sticky;top:0;height:54px;padding:0 8px;display:flex;align-items:center;background:#20252d;border-bottom:1px solid #353d49;font-size:10.5px;font-weight:700;letter-spacing:.05em;color:#9aa4b2;text-transform:uppercase}"
+    },
+    {
+      "name": "Entrar no painel",
+      "kind": "button",
+      "refersTo": "login-primary",
+      "description": "Ação principal do login 2.2; hover azul mais escuro, foco claro, envio disabled.",
+      "html": "<button class=\"ds-auth-login\">Entrar no painel</button>",
+      "css": ".ds-auth-login{font-family:\"Segoe UI\",Arial,sans-serif;font-size:15px;line-height:1.4;font-weight:700;width:100%;max-width:390px;height:48px;padding:8px 10px;border:0;border-radius:8px;background:var(--auth-blue,#087cff);color:#fff;cursor:pointer}.ds-auth-login:hover{background:#066ce0}.ds-auth-login:focus-visible{outline:2px solid #84b9ff;outline-offset:3px}.ds-auth-login:active{transform:scale(.985)}.ds-auth-login:disabled{opacity:.6;cursor:wait}@media(prefers-reduced-motion:reduce){.ds-auth-login:active{transform:none}}"
+    },
+    {
+      "name": "Campo do login",
+      "kind": "input",
+      "refersTo": "login-field",
+      "description": "Campo E-mail com rótulo externo, altura 48px e contorno específico de foco.",
+      "html": "<div class=\"ds-auth-field\"><label for=\"ds-auth-email\">E-mail</label><input id=\"ds-auth-email\" type=\"email\" autocomplete=\"username\" required placeholder=\"seu.email@empresa.com.br\"></div>",
+      "css": ".ds-auth-field{font-family:\"Segoe UI\",Arial,sans-serif;max-width:390px}.ds-auth-field label{display:block;font-size:13px;line-height:1.4;font-weight:400;color:#d9e9f4;margin:18px 0 8px}.ds-auth-field input{box-sizing:border-box;font-family:\"Segoe UI\",Arial,sans-serif;font-size:15px;line-height:1.4;font-weight:400;width:100%;height:48px;padding:0 14px;border:1px solid #3d607b;border-radius:8px;background:#0b263d;color:#eef6fc}.ds-auth-field input::placeholder{color:#a9c0d1}.ds-auth-field input:focus-visible{outline:2px solid #84b9ff;outline-offset:3px}"
+    },
+    {
+      "name": "Abas da administração",
+      "kind": "nav",
+      "refersTo": "admin-tab-active",
+      "description": "Cinco ações da modal Administrador; seleção azul e quebra de linha conforme largura.",
+      "html": "<nav class=\"ds-admin-tabs\" aria-label=\"Administração\"><button class=\"ds-admin-active\">Usuários</button><button>Histórico</button><button>Permissões</button><button>Novo usuário</button><button>Configuração</button></nav>",
+      "css": ".ds-admin-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px}.ds-admin-tabs button{font-family:\"Segoe UI\",Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:700;cursor:pointer;padding:9px 13px;background:#142c43;border:1px solid #3a5974;color:#dfedf7;border-radius:8px}.ds-admin-tabs button.ds-admin-active{background:#087cff;border-color:#087cff;color:#fff}.ds-admin-tabs button:focus-visible{outline:2px solid #84b9ff;outline-offset:3px}"
+    },
+    {
+      "name": "Perfil de acesso",
+      "kind": "chip",
+      "refersTo": "admin-role",
+      "description": "Tag informativa da lista de contas; o perfil escrito acompanha a cor.",
+      "html": "<span class=\"ds-admin-role\">visitante</span>",
+      "css": ".ds-admin-role{font-family:\"Segoe UI\",Arial,sans-serif;font-size:12px;line-height:1.4;font-weight:400;padding:4px 8px;border-radius:6px;background:#183650;color:#dcecf7}"
+    },
+    {
+      "name": "Permissões por aba",
+      "kind": "custom",
+      "description": "Checkboxes nativos com rótulo de módulo; duas colunas no desktop e uma até 780px.",
+      "html": "<div class=\"ds-admin-permissions\"><label><input type=\"checkbox\" checked>Painel Geral de Produção</label><label><input type=\"checkbox\">Plano Mestre da Obra</label></div>",
+      "css": ".ds-admin-permissions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0;font-family:\"Segoe UI\",Arial,sans-serif;font-size:14px;line-height:1.4}.ds-admin-permissions label{display:flex;gap:10px;align-items:center;padding:12px;border:1px solid #41627d;border-radius:8px;color:#e1edf6;cursor:pointer}.ds-admin-permissions input{width:17px;height:17px;accent-color:#087cff}@media(max-width:780px){.ds-admin-permissions{grid-template-columns:1fr}}"
+    },
+    {
+      "name": "Modal de acesso",
+      "kind": "card",
+      "refersTo": "access-modal",
+      "description": "Superfície central existente. No aplicativo, Tab circula na modal, Escape fecha e o foco retorna ao controle anterior.",
+      "html": "<section class=\"ds-access-modal\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"ds-access-title\"><h2 id=\"ds-access-title\">Acessar Configurações</h2><p>Confirme a senha da sua conta para abrir as configurações.</p><label for=\"ds-access-password\">Sua senha</label><input id=\"ds-access-password\" type=\"password\" autocomplete=\"current-password\"><div class=\"ds-access-footer\"><button class=\"ds-access-close\">Fechar</button><button class=\"ds-access-confirm\">Confirmar</button></div></section>",
+      "css": ".ds-access-modal{box-sizing:border-box;font-family:\"Segoe UI\",Arial,sans-serif;font-size:14px;line-height:1.4;background:#0a1a2c;color:#eef6fc;border:1px solid var(--line,rgba(79,144,194,.28));border-radius:14px;padding:18px;width:min(880px,100%);max-height:calc(100dvh - 48px);overflow:auto}.ds-access-modal h2{font-size:21px;margin:0 0 12px}.ds-access-modal input{font:inherit;color:#eef6fc;background:rgba(4,25,43,.90);border:1px solid rgba(78,137,177,.42);border-radius:8px;padding:8px 10px;max-width:100%}.ds-access-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}.ds-access-footer button{font:inherit;font-weight:700;color:#eef6fc;border:1px solid rgba(79,144,194,.28);border-radius:8px;padding:8px 10px;cursor:pointer}.ds-access-close{background:#1e2b44}.ds-access-confirm{background:#059669!important;border-color:#059669!important}.ds-access-footer button:disabled{cursor:default}@media(max-width:780px){.ds-access-modal{max-height:calc(100dvh - 24px)}}"
+    },
+    {
+      "name": "Seleção em lote",
+      "kind": "custom",
+      "refersTo": "bulk-toolbar",
+      "description": "Faixa com seleção visível, contagem, exclusão e limpeza; é ocultada na impressão.",
+      "html": "<div class=\"ds-bulk-bar\"><label><input type=\"checkbox\" checked>Selecionar registros visíveis</label><span>2 selecionado(s)</span><button class=\"ds-bulk-delete\">Excluir selecionados</button><button class=\"ds-bulk-clear\">Limpar seleção</button></div>",
+      "css": ".ds-bulk-bar{font-family:\"Segoe UI\",Arial,sans-serif;display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 16px;margin:0 0 14px;border:1px solid #41627d;border-radius:8px;background:#092338}.ds-bulk-bar label{display:flex;align-items:center;gap:8px;color:#d9e9f4;font-size:13px;line-height:1.4}.ds-bulk-bar span{color:#d9e9f4;font-size:13px;line-height:1.4}.ds-bulk-bar input{accent-color:#087cff}.ds-bulk-bar button{font-family:\"Segoe UI\",Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:700;color:#eef6fc;border:1px solid rgba(79,144,194,.28);border-radius:8px;padding:8px 12px;cursor:pointer}.ds-bulk-delete{background:#b91c1c!important;border-color:#b91c1c!important}.ds-bulk-clear{background:#1e2b44}.ds-bulk-bar button:focus-visible{outline:2px solid #84b9ff;outline-offset:3px}@media print{.ds-bulk-bar{display:none!important}}"
     }
   ],
   "narrative": {
     "northStar": "Tabela de tarefas e Gantt escuros da referência do usuário",
-    "overview": "Este registro descreve somente o Plano Mestre do aplicativo de acompanhamento de obras ADO. A direção factual fornecida pelo usuário foi uma referência escura de tarefas e Gantt; a implementação integra a tabela de atividades e o cronograma em uma superfície grafite, preservando o logo ADO e as funcionalidades existentes. Não é uma nova identidade para o aplicativo inteiro.\n\nO escopo começa quando o Plano Mestre está ativo: o fundo fotográfico e suas sobreposições são removidos dessa vista, o cabeçalho fica compacto e a tabela compartilha linhas e rolagem com o Gantt. Os outros módulos continuam com sua aparência anterior. Não existe PRODUCT.md; nenhuma intenção de marca adicional foi inferida.",
+    "overview": "O registro original do Plano Mestre descreve esse módulo do aplicativo de acompanhamento de obras ADO. A direção factual fornecida pelo usuário foi uma referência escura de tarefas e Gantt; a implementação integra a tabela de atividades e o cronograma em uma superfície grafite, preservando o logo ADO e as funcionalidades existentes. Não é uma nova identidade para o aplicativo inteiro.\n\nO escopo começa quando o Plano Mestre está ativo: o fundo fotográfico e suas sobreposições são removidos dessa vista, o cabeçalho fica compacto e a tabela compartilha linhas e rolagem com o Gantt. Os outros módulos continuam com sua aparência anterior. O registro original foi extraído antes da criação de PRODUCT.md; nenhuma intenção de marca adicional foi inferida naquele registro.\n\nEvidência: `painel_ado.html`, estilos do escopo Plano Mestre e função `vPlanoMestre`; captura `Plano-Mestre-2.1.png` de 1440 × 900. O código define os tokens; a captura confirma sua aplicação na vista preenchida. Os nomes descritivos deste documento mapeiam valores existentes, sem criar uma API de tokens nova na aplicação.\n\nA extensão ADO 2.2 documentada em 14/10/2026 acrescenta entrada por conta e administração de acesso, conforme PRODUCT.md e o contrato de superfície `.impeccable/surfaces/login-admin.md`. Ela preserva o logo, a família de sistema e os azuis existentes. A composição do login veio da referência do usuário; os valores e componentes foram extraídos de `ado-access.css`, `ado-access.js` e do modal existente em `painel_ado.html`. Não foi criada uma composição visual intermediária nem uma identidade nova.\n\nEvidência da extensão: `desktop-login.png`, `desktop-admin.png`, `desktop-own-password.png`, `desktop-bulk-password.png`, `desktop-visitor.png`, `mobile-login.png`, `mobile-panel.png` e `mobile-admin.png`, em `C:/Users/OBRAS 8/Documents/Codex/2026-10-13/co/ado-access-work/tests/outputs/`. A rodada de `access-ui-report.json` de 14/10/2026 às 16:09 UTC registra (39) verificações aprovadas, com viewports desktop (1440 × 1000) e mobile (390 × 844). As contas e os dados são sintéticos; as capturas comprovam apresentação e os testes verificam os fluxos da interface. A aplicação das permissões no banco, a função de administração, contas reais e a ativação coordenada do site e do EXE continuam pendentes de validação em produção.",
     "keyCharacteristics": [
       "Superfícies grafite sólidas no Plano Mestre.",
       "Tabela e Gantt alinhados por linha, com cabeçalho e colunas fixos.",
       "Densidade de dados, hierarquia de EAP e números tabulares.",
       "Cores semânticas acompanhadas por textos, formas e legenda.",
-      "Logo ADO preservado; escopo visual restrito ao módulo."
+      "Logo ADO preservado; escopo visual restrito ao módulo.",
+      "Login em marinho com fotografia de obra fornecida pelo usuário e uma ação principal.",
+      "Administração centralizada, permissões por aba e seleção em lote com perfil visível."
     ],
     "rules": [],
     "dos": [
@@ -349,13 +531,19 @@
       "Do alinhar cada atividade à sua barra, marco ou grupo no mesmo cronograma.",
       "Do conservar textos de status, legenda e formas junto às cores semânticas.",
       "Do preservar foco visível, navegação por teclado e redução de movimento implementados.",
-      "Do usar os valores extraídos como referência da versão atual e revalidar alterações em telas pequenas."
+      "Do usar os valores extraídos como referência da versão atual e revalidar alterações em telas pequenas.",
+      "Do preservar a distinção entre os tokens de foco e paleta do Plano Mestre e os da extensão de acesso.",
+      "Do manter a fotografia fornecida na região do login prevista pelo contrato de superfície, com origem e recorte registrados.",
+      "Do manter foco da modal, estados de envio e erros acessíveis ao revisar os fluxos de acesso.",
+      "Do tratar contas e dados das capturas como testes sintéticos e validar a autorização em produção durante a ativação coordenada."
     ],
     "donts": [
       "Don't aplicar automaticamente o fundo grafite sem fotografia aos demais módulos.",
       "Don't inventar uma escala de cores, uma metáfora de marca ou componentes ausentes para preencher esta documentação.",
       "Don't promover controles pequenos, recortes de rótulos ou heranças visuais em regras para novas superfícies.",
-      "Don't substituir o logo por texto, fotografia ou um símbolo novo."
+      "Don't substituir o logo por texto, fotografia ou um símbolo novo.",
+      "Don't inferir segurança do banco a partir da aparência dos perfis, de campos readonly ou das capturas de teste.",
+      "Don't publicar dados e contas sintéticos usados na verificação como conteúdo de produção."
     ]
   }
 }

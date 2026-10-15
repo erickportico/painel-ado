@@ -4,8 +4,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'public');
-const assets = ['ado-background.jpg', 'ado-logo-main.png', 'ado-logo-clean.png',
+const assets = ['ado-config.js', 'ado-access.js', 'ado-access.css', 'ado-login-obra.png', 'ado-background.jpg', 'ado-logo-main.png', 'ado-logo-clean.png',
   'vendor/supabase.js', 'vendor/SUPABASE-LICENSE.txt'];
+for (const script of ['ado-config.js','ado-access.js']) new vm.Script(fs.readFileSync(path.join(root,script),'utf8'),{filename:script});
 const html = fs.readFileSync(path.join(root, 'painel_ado.html'), 'utf8');
 for (const [i, match] of [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].entries()) {
   if (!/\bsrc\s*=/.test(match[1])) new vm.Script(match[2], { filename: `painel-script-${i}.js` });
@@ -40,4 +41,4 @@ const published = inventory(out);
 if (published.length !== expected.size || published.some(file => !expected.has(file))) {
   throw new Error('A saída web não corresponde à lista permitida.');
 }
-console.log(`Interface web validada: ${published.length} arquivos, sem servidor, chaves ou dados locais.`);
+console.log(`Interface web validada: ${published.length} arquivos, sem servidor, chaves administrativas ou dados locais.`);
