@@ -2,10 +2,12 @@
 
 ## Estado da entrega
 
-Código e EXE preparados e verificados localmente. O endpoint `ado-access` versão 1
-foi publicado no Supabase; ele recusa chamadas sem sessão e permanece bloqueado
-enquanto o marcador da migração não existir. A migração de acesso **ainda não foi
-aplicada** e o site de produção continua na versão anterior.
+Controle de acesso ativado em 15/10/2026, após autorização explícita do responsável.
+Migração `ado_access_v221_activation` aplicada ao Supabase. Endpoint `ado-access`
+versão 1 publicado e site de produção em 2.2.1: https://painel-ado.vercel.app.
+Commit publicado: `94ec9c6bfd9877c0d71dd88c70bce9fd03d8fa0a`.
+Usar o EXE `release/v2.2.1/Painel-ADO-2.2.1-portable.exe`; versões sem login
+não têm mais acesso aos registros protegidos. Nenhuma senha foi criada ou alterada.
 
 ## Entrada no painel
 
@@ -79,4 +81,29 @@ módulos mantêm a implementação existente; não foi executada uma regressão 
 de todos os cálculos, relatórios, fotos e impressões.
 
 ## Correção 2.2.1
-Ao abrir ou recarregar, o painel exige login novamente; sessões antigas salvas não são reutilizadas. A seleção atualiza somente as caixas e o contador, preservando a tabela e a rolagem. Erros HTTP do endpoint exibem a mensagem retornada. O login exige security_version 2 para impedir entrada com configuração incompleta. A migração permanece pendente por escolha do responsável.
+Ao abrir ou recarregar, o painel exige login novamente; sessões antigas salvas não são reutilizadas. A seleção atualiza somente as caixas e o contador, preservando a tabela e a rolagem. Erros HTTP do endpoint exibem a mensagem retornada. O login exige security_version 2 para impedir entrada com configuração incompleta. A migração foi ativada em 15/10/2026 por autorização posterior do responsável.
+
+
+## Verificação da ativação em produção — 15/10/2026
+
+- Marcador de ativação presente; somente Erick administrador; outras duas contas
+  como visitantes sem abas, aguardando revisão. Inventário anterior salvo localmente.
+- Quinze tabelas de negócio protegidas contra acesso anônimo.
+- RPC de exclusão executável somente pelo serviço; trigger de cadastro não executável
+  diretamente pelo cliente.
+- Verificação transacional com papel autenticado: contexto do administrador com
+  security_version 2 e dez obras visíveis; visitante sem abas vê zero obras/itens.
+  As transações de diagnóstico foram desfeitas e não excluíram dados reais.
+- Publicação Vercel READY; version.json e ado-access.js públicos retornam HTTP 200,
+  com versão 2.2.1, seleção sem reconstruir tabela e exigência de security_version 2.
+- Login com senha real e exclusão de registros reais não foram executados pelo agente.
+
+Limites da revisão: os avisos do Security Advisor sobre funções SECURITY DEFINER
+incluem consultas da autorização do próprio usuário; isso não equivale a falha de
+controle. As funções legadas ado_eh_admin/ado_pode apenas retornam booleanos.
+O bucket privado legado painel-arquivos possui políticas amplas por bucket e não
+é utilizado pelo código atual pesquisado (painel_ado.html/ado-access.js). Suas
+políticas não foram alteradas nesta ativação; anexos desse bucket exigem revisão
+separada antes de reutilização. A proteção contra senhas vazadas continua desativada.
+Referências: https://supabase.com/docs/guides/storage/security/access-control e
+https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection.
