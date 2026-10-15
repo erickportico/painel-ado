@@ -27,7 +27,7 @@ const ids = {
   visitante: '00000000-0000-4000-8000-000000000103'
 };
 function makeProfile(role) {
-  return { id: ids[role], user_id: ids[role], email: `${role}@example.invalid`, nome: `Conta fictícia ${role}`, perfil: role, ativo: true, abas: role === 'administrador' ? [] : role === 'usuario' ? ['dashboard', 'producao', 'config'] : ['dashboard', 'producao'] };
+  return { security_version: 2, id: ids[role], user_id: ids[role], email: `${role}@example.invalid`, nome: `Conta fictícia ${role}`, perfil: role, ativo: true, abas: role === 'administrador' ? [] : role === 'usuario' ? ['dashboard', 'producao', 'config'] : ['dashboard', 'producao'] };
 }
 function makeTables() {
   return {
@@ -139,6 +139,7 @@ async function createScenario(browser, role, viewport = { width: 1440, height: 1
         ] });
         case 'reauth': return body.password === fixturePassword ? json({ ok: true }) : json({ error: 'Senha fictícia incorreta.' });
         case 'delete': {
+          if(state.failDelete)return json({error:'Controle de acesso ainda não ativado. Aguarde o administrador.'},503);
           if (role !== 'administrador' && body.password !== fixturePassword) return json({ error: 'Senha fictícia incorreta.' });
           if (role === 'visitante') return json({ error: 'Visitantes não excluem.' });
           state.tables[body.table] = (state.tables[body.table] || []).filter(row => !body.ids.includes(row.id));
@@ -198,6 +199,16 @@ let localOrigin;
           });
           await screenshot(page, scenario === 'mobile' ? 'mobile-login' : 'desktop-login');
         }
+        if(scenario==='desktop-admin')await check('admin: incomplete activation blocks login before data reads',async()=>{
+          state.profile.security_version=1;
+          await page.locator('#authEmail').fill('administrador@example.invalid');
+          await page.locator('#authPassword').fill(fixturePassword);
+          await page.locator('#authSubmit').click();
+          await page.locator('#authError').filter({hasText:'ainda não foi ativado'}).waitFor();
+          assert.equal(await page.locator('#shell').isVisible(),false);
+          assert.equal(state.calls.filter(c=>c.method==='GET'&&c.path.startsWith('/rest/v1/')).length,0);
+          state.profile.security_version=2;
+        });
         await check(`${scenario}: synthetic ${role} signs in`, async () => { await login(page, role); assert.ok((await page.locator('#accessSession').textContent()).includes(role)); });
         if (scenario === 'desktop-admin') {
           await check('admin: every rendered module tab is available', async () => {
@@ -206,6 +217,19 @@ let localOrigin;
             assert.deepEqual(await page.evaluate(keys => keys.filter(key => !ADOAccess.canView(key)), modules), []);
           });
           await page.locator('[data-a="tab"][data-id="producao"]').click();
+          await check('admin: selection preserves table DOM and horizontal/vertical scroll', async()=>{
+            const result=await page.evaluate(()=>{
+              const box=document.querySelector('.bulk-mark input'),table=box.closest('table');
+              let scroll=table.parentElement;while(scroll&&scroll.scrollWidth<=scroll.clientWidth)scroll=scroll.parentElement;
+              if(!scroll)throw Error('No horizontal scroll container');
+              scroll.scrollLeft=scroll.scrollWidth;const before=scroll.scrollLeft;
+              const view=document.getElementById('view');view.scrollTop=80;const top=view.scrollTop;
+              box.click();const same=table.isConnected&&box.isConnected,after=scroll.scrollLeft;
+              document.getElementById('bulkClear').click();
+              return {same,before,after,top,afterTop:view.scrollTop,clearAfter:scroll.scrollLeft};
+            });
+            assert.ok(result.before>0);assert.equal(result.same,true);assert.equal(result.before,result.after);assert.equal(result.before,result.clearAfter);assert.equal(result.top,result.afterTop);
+          });
           await check('admin: row checkboxes and select-all update selection', async () => {
             assert.equal(await page.getByLabel('Selecionar registro para exclusão', { exact: true }).count(), 2);
             await page.getByLabel('Selecionar registro para exclusão', { exact: true }).first().check();
@@ -223,12 +247,25 @@ let localOrigin;
             await page.locator('#bulkSelectAll').check();
             assert.equal(await page.locator('.bulk-mark input:checked').count(), 2);
           });
+          await check('admin: HTTP error shows activation message and keeps selection',async()=>{
+            state.failDelete=true;await page.locator('[data-a="bulkDelete"]').click();
+            await page.waitForFunction(()=>document.querySelectorAll('.bulk-mark input:checked').length===2);
+            assert.ok(state.dialogs.some(d=>d.message.includes('Controle de acesso ainda não ativado')));
+            state.failDelete=false;
+          });
           await check('admin: bulk delete invokes function without password', async () => {
             await page.locator('[data-a="bulkDelete"]').click();
             await page.waitForFunction(() => document.querySelectorAll('.bulk-mark input').length === 0);
             const deletion = state.calls.find(call => call.action === 'delete');
             assert.ok(deletion); assert.equal(deletion.hasPassword, false); assert.deepEqual(deletion.ids.sort(), [ids.item1, ids.item2].sort());
             assert.equal(await page.locator('#accessPassword').count(), 0);
+          });
+          await check('admin: reopening requires password and legacy session is removed',async()=>{
+            await page.evaluate(()=>localStorage.setItem('ado-auth-session-v22','legacy-session-marker'));
+            await page.reload();await page.locator('#authEmail').waitFor();
+            assert.equal(await page.locator('#shell').isVisible(),false);
+            assert.equal(await page.evaluate(()=>localStorage.getItem('ado-auth-session-v22')),null);
+            await login(page,'administrador');
           });
           await page.locator('#btnConfig').click();
           await check('admin: fixed connection fields are readonly', async () => {

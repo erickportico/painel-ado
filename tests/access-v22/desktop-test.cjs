@@ -1,11 +1,11 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {_electron}=require(process.env.ADO_TEST_PLAYWRIGHT || 'playwright');
 const root=process.env.ADO_TEST_SOURCE || path.resolve(__dirname,'../..');
-const fixture=path.join(__dirname,'tmp/desktop-v22');fs.mkdirSync(fixture,{recursive:true});
+const fixture=path.join(__dirname,'tmp/desktop-v221');fs.mkdirSync(fixture,{recursive:true});
 process.env.TEMP=fixture;process.env.TMP=fixture;
 const profile=path.join(fixture,'.painel-ado-profile');fs.mkdirSync(profile,{recursive:true});
 fs.writeFileSync(path.join(profile,'ado-server-port.json'),JSON.stringify({port:48645}));
-async function launch(){return _electron.launch({executablePath:path.join(root,'release/v2.2.0/win-unpacked/Painel ADO.exe'),args:['--no-sandbox'],env:{...process.env,PORTABLE_EXECUTABLE_DIR:fixture}})}
+async function launch(){return _electron.launch({executablePath:path.join(root,'release/v2.2.1/win-unpacked/Painel ADO.exe'),args:['--no-sandbox'],env:{...process.env,PORTABLE_EXECUTABLE_DIR:fixture}})}
 (async()=>{
  let app;
  try{

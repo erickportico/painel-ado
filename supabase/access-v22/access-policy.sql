@@ -81,7 +81,7 @@ create or replace function public.ado_access_context()
 returns jsonb language sql stable security definer set search_path='' as $$
  select jsonb_build_object('id',p.id,'email',p.email,'nome',p.nome,'perfil',
  case when p.perfil in ('admin','administrador') then 'administrador' else p.perfil end,
- 'ativo',p.ativo,'abas',coalesce(p.abas,array[]::text[]),'security_version',1)
+ 'ativo',p.ativo,'abas',coalesce(p.abas,array[]::text[]),'security_version',2)
  from public.painel_perfis p where p.id=auth.uid()
 $$;
 revoke all on function public.ado_access_context() from public,anon;

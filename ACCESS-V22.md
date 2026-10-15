@@ -64,7 +64,7 @@ os dados protegidos e corrigir a versão 2.2. Não reabrir políticas anônimas 
 
 ## Verificação realizada
 
-- 47 verificações da interface com Edge, contas/dados fictícios e rede interceptada.
+- 51 verificações da interface com Edge, contas/dados fictícios e rede interceptada.
 - PostgreSQL isolado: acesso anônimo, visitantes, edição por abas, proteção dos
   perfis, exclusão com confirmação, último administrador, signup e reaplicação.
 - 18 cenários isolados do endpoint, incluindo migração ausente, token inválido,
@@ -77,3 +77,6 @@ os dados protegidos e corrigir a versão 2.2. Não reabrir políticas anônimas 
 Estes testes não substituem a verificação com login real após a ativação. Os demais
 módulos mantêm a implementação existente; não foi executada uma regressão completa
 de todos os cálculos, relatórios, fotos e impressões.
+
+## Correção 2.2.1
+Ao abrir ou recarregar, o painel exige login novamente; sessões antigas salvas não são reutilizadas. A seleção atualiza somente as caixas e o contador, preservando a tabela e a rolagem. Erros HTTP do endpoint exibem a mensagem retornada. O login exige security_version 2 para impedir entrada com configuração incompleta. A migração permanece pendente por escolha do responsável.

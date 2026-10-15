@@ -4,7 +4,7 @@ Com Node 24.x, instale as dependências deste diretório com npm ci --prefix tes
 Execute os scripts policy, edge, ui e desktop com npm --prefix tests/access-v22 run NOME.
 O roteiro ui usa Edge instalado no caminho padrão do Windows. ADO_TEST_EDGE permite
 outro executável; ADO_TEST_SOURCE altera a raiz do projeto. O roteiro desktop requer
-o build em release/v2.2.0/win-unpacked/Painel ADO.exe e uma porta de teste 48645 livre.
+o build em release/v2.2.1/win-unpacked/Painel ADO.exe e uma porta de teste 48645 livre.
 
 PostgreSQL usa PGlite em memória. A interface usa contas/dados fictícios e bloqueia
 redes externas. O endpoint é executado com Auth/RPC simulados. O desktop usa perfil
