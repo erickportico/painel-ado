@@ -8,11 +8,7 @@
     "start": "node server.js",
     "dev": "node server.js",
     "desktop": "electron .",
-    "build:portable": "electron-builder --win portable --x64",
-    "validar": "node validar_etapa_final.js",
-    "smoke": "node validar_smoke.js",
-    "estabilizar": "node validar_estabilizacao.js",
-    "funcional": "node validar_funcional.js"
+    "build:portable": "electron-builder --win portable --x64"
   },
   "engines": {
     "node": "24.x"

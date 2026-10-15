@@ -35,5 +35,13 @@ A ativação 2.2 bloqueia versões antigas sem login. Ela precisa ser combinada 
 publicação do site e distribuição do EXE. Não fazer rollback só da página mantendo
 um banco incompatível, nem reabrir acesso anônimo para contornar uma falha.
 
-Os scripts antigos validar/smoke/estabilizar/funcional referenciam arquivos ausentes.
-Os testes desta entrega estão em tests/access-v22 e têm instruções próprias.
+Os scripts antigos validar/smoke/estabilizar/funcional foram removidos porque
+referenciavam arquivos ausentes. Os testes atuais estão em `tests/access-v22`.
+
+## Organização da pasta
+
+Mantenha os arquivos de código rastreados pelo Git, `.env` apenas no computador,
+`node_modules/` para execução local e `release/v2.2.1/` para o EXE atual.
+`public/` e `.build-cache/` são saídas geradas e ignoradas pelo Git. Backups,
+lançadores antigos e versões anteriores do EXE devem ficar fora do projeto.
+Não remova perfis de versões anteriores enquanto algum aplicativo ainda os usar.
