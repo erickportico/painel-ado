@@ -120,12 +120,12 @@ td{border-color:rgba(119,158,187,.18)}
   .ss{grid-template-columns:1fr 1fr}
 }
 @media print{
-  html,body{height:auto;overflow:visible;background:#fff;color:#000}
-  .shell{display:block;height:auto;background:#fff}.shell::before,.shell::after{display:none}
+  html,body{height:auto;overflow:visible;background:#fff!important;color:#000!important}
+  .shell{display:block!important;width:auto!important;height:auto!important;overflow:visible!important;background:#fff}.shell::before,.shell::after{display:none}
   .drawer,.act,.module-tabs,.tb,.mf{display:none!important}
-  main{height:auto;overflow:visible}.panel-header{background:none;border:0;backdrop-filter:none}
+  main{display:block!important;height:auto!important;overflow:visible!important}.panel-header{background:none;border:0;backdrop-filter:none}
   .panel-title h1,.panel-title p,.eyebrow{color:#000}
-  #view{overflow:visible;background:none;padding:0}
+  #view{display:block!important;height:auto!important;min-height:0!important;overflow:visible!important;background:none;padding:0}
   .card,.kpi,.ss>div{background:#fff!important;color:#000!important;border-color:#999!important;box-shadow:none}
   th{background:#e5e7eb!important;color:#000!important}td{color:#000;border-color:#999}
 }
@@ -490,7 +490,7 @@ td{border-color:rgba(119,158,187,.18)}
   body.pm-print-tasks .pmx-pbar i,body.pm-print-gantt .pmx-b,body.pm-print-gantt .pmx-b i,body.pm-print-gantt .pmx-g,body.pm-print-gantt .pmx-g i,body.pm-print-gantt .pmx-ms,body.pm-print-tasks .pmx-chip,.pmx-pbar i,.pmx-today,.pmx-axis .tl{print-color-adjust:exact;-webkit-print-color-adjust:exact}
   body.pm-print-gantt .pmx-b span{color:#111;text-shadow:none}body.pm-print-tasks .pmx-stats,body.pm-print-gantt .pmx-stats{color:#111}
 }
-</style>
+@media print{html,body,.shell,main,#view{background:#fff!important}.production-table th:last-child,.production-table td:last-child,.medicao-history th:last-child,.medicao-history td:last-child,.medicao-controls-card{display:none!important}.medicao-warning{color:#333!important;background:#fff7ed!important;border-color:#c2410c!important}}</style>
 </head><body>
 <div class="shell" id="shell">
 <aside class="drawer" id="drawer">
@@ -504,7 +504,7 @@ td{border-color:rgba(119,158,187,.18)}
     <button class="drawer-btn" id="btnConfig" data-a="tab" data-id="config" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></svg><span>Configurações</span></button>
   </nav>
   <div class="drawer-bottom">
-    <div class="version">Versão 2.2.1 • Acesso por perfil</div>
+    <div class="version">Versão 2.2.2 • Acesso por perfil</div>
     <div class="status-box"><div class="status-row"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg><span id="tSb">Verificando...</span><b id="dSb"></b></div></div>
   </div>
 </aside>
@@ -641,7 +641,7 @@ function prodTable(edit){
   const st=(k)=>{const p=xs.reduce((a,x)=>a+Math.min(num(x.quantidade),num(x[k])),0),m=xs.reduce((a,x)=>a+Math.min(num(x.quantidade),num(x[k]))*(num(x.quantidade)?areaT(x)/num(x.quantidade):0),0);return[p,m]};
   const box=(cls,t,k,lbl)=>{const[p,m]=st(k);return `<div class="${cls}"><div class="t">${t}</div><div class="v">${fmt(p)} / ${fmt(tq)} peças</div><div class="s">${fmt(tq?p/tq*100:0)}% ${lbl}</div><div class="s"><b>${fmt(m)} / ${fmt(ta)} m² • ${fmt(ta?m/ta*100:0)}%</b></div></div>`};
   return `<div class="ss"><div><div class="t">Total de peças</div><div class="v">${fmt(tq)}</div><div class="s">${xs.length} linha(s)</div><div class="s"><b>${fmt(ta)} m² previstos</b></div></div>${box('fem','FEM • Liberação','qtd_fem','liberado')}${box('fab','Fabricação','qtd_fabricada','fabricado')}${box('inst','Instalação','qtd_instalada','instalado')}</div>
-  <div class="card"><div class="tb"><input id="q" value="${esc(S.q)}" placeholder="Filtrar por ref, tipologia, localização...">${edit?`<button class="sec2" data-a="cols">⚙ Colunas</button><button class="sec2" data-a="paste">📋 Colar planilha</button><button class="ok" data-a="new" data-t="itens_producao">+ Adicionar item</button>`:''}<button class="sec2" onclick="print()">🖨 Imprimir</button></div><div class="tw"><table>${head}<tbody>${body||`<tr><td class="empty" colspan="${cols.length+1}">Nenhum item de produção.</td></tr>`}</tbody></table></div></div>`;
+  <div class="card"><div class="tb"><input id="q" value="${esc(S.q)}" placeholder="Filtrar por ref, tipologia, localização...">${edit?`<button class="sec2" data-a="cols">⚙ Colunas</button><button class="sec2" data-a="paste">📋 Colar planilha</button><button class="ok" data-a="new" data-t="itens_producao">+ Adicionar item</button>`:''}<button class="sec2" onclick="printCurrent('Producao-e-Instalacao')">🖨 Imprimir / PDF</button></div><div class="tw"><table class="production-table">${head}<tbody>${body||`<tr><td class="empty" colspan="${cols.length+1}">Nenhum item de produção.</td></tr>`}</tbody></table></div></div>`;
 }
 function vDashboard(){const m=metrics(),o=O();return `<div class="grid">${kpi('Peças',fmt(m.q))}${kpi('Área prevista',fmt(m.area)+' m²')}${kpi('Liberação FEM',fmt(m.fem)+'%')}${kpi('Fabricação',fmt(m.fab)+'%')}${kpi('Instalação',fmt(m.inst)+'%')}${kpi('Recebimentos',m.rec)}${kpi('Custos',money(m.custos))}</div><div class="card"><h3 style="margin:0 0 4px">${esc(o?.nome||'Nenhuma obra selecionada')}</h3><p class="muted" style="margin:0 0 10px">${esc(o?.cliente||'')} ${esc(o?.endereco||'')}</p><div class="grid" style="margin:0">${pbar('FEM',m.fem,'#ff7800')}${pbar('Fabricação',m.fab,'#0077be')}${pbar('Instalação',m.inst,'#10b981')}</div></div>`+weatherPanel()+prodTable(false);}
 function vProducao(){return prodTable(true);}
@@ -657,7 +657,7 @@ function vLiberacao(){
     return `<tr>${common}<td class="n ${tc}">${fmt(d)}</td><td class="n ${tc}">${fmt(Math.max(0,t-d))}</td>${pr}<td class="${tc}"><button class="mini" data-a="stage" data-k="${k}" data-id="${x.id}">Atualizar</button></td></tr>`;}).join('');
   const hx=S.sub==='inst'?['Qtd Instalada','M² Instalado','M² Saldo','Avanço %','Status','Lançamentos','Ação']:['Qtd '+lbl,'Saldo','Avanço %','Status','Ações'];
   const hh=`<thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}${hx.map(h=>`<th class="${hc}">${h}</th>`).join('')}</tr></thead>`;
-  return `<div class="tabs">${tabs.map(([a,b])=>`<button class="${S.sub===a?'active':''}" data-a="sub" data-id="${a}">${b}</button>`).join('')}</div><div class="card"><div class="tb"><input id="q" value="${esc(S.q)}" placeholder="Filtrar..."><button class="sec2" onclick="print()">🖨 Imprimir</button></div><div class="tw"><table>${hh}<tbody>${body||'<tr><td class="empty" colspan="12">Nenhum item.</td></tr>'}</tbody></table></div></div>`;
+  return `<div class="tabs">${tabs.map(([a,b])=>`<button class="${S.sub===a?'active':''}" data-a="sub" data-id="${a}">${b}</button>`).join('')}</div><div class="card"><div class="tb"><input id="q" value="${esc(S.q)}" placeholder="Filtrar..."><button class="sec2" onclick="printCurrent('Avanco-de-Liberacao')">🖨 Imprimir / PDF</button></div><div class="tw"><table>${hh}<tbody>${body||'<tr><td class="empty" colspan="12">Nenhum item.</td></tr>'}</tbody></table></div></div>`;
 }
 function medMoney3(v){return num(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:2})}
 const MED=()=>S.med??={id:'',q:''};
@@ -686,12 +686,12 @@ function vMedicoes(){
       <div class="medicao-nav"><button class="mini" data-a="medprev" ${ms.findIndex(x=>x.id===active.id)<=0?'disabled':''} title="Medição anterior">◀</button><strong>Nº ${fmt(active.numero)}</strong><select data-med-select aria-label="Selecionar medição">${ms.map(x=>`<option value="${esc(x.id)}" ${x.id===active.id?'selected':''}>Nº ${fmt(x.numero)}${x.encerrada?' • encerrada':''}</option>`).join('')}</select><button class="mini" data-a="mednext" ${ms.findIndex(x=>x.id===active.id)>=ms.length-1?'disabled':''} title="Próxima medição">▶</button><button class="ok" data-a="new" data-t="medicoes">+ Nova</button></div></div>
     ${warning?`<div class="medicao-warning">${esc(warning)}</div>`:''}
     <div class="medicao-summary"><div class="medicao-stat"><div class="l">M² total do contrato</div><div class="v">${fmt(contractM2)} m²</div></div><div class="medicao-stat"><div class="l">Valor serviço total</div><div class="v">${money(totalContractValue)}</div></div><div class="medicao-stat"><div class="l">M² acumulado</div><div class="v">${fmt(sumAccum)} m²</div></div><div class="medicao-stat"><div class="l">Valor acumulado</div><div class="v">${medMoney3(sumAccumValue)}</div></div></div>
-    <div class="card" style="margin:0"><div class="medicao-actions"><input class="medicao-search" data-med-search value="${esc(med.q||'')}" placeholder="🔎 Filtrar medição por referência/tipologia..." style="max-width:250px"><button class="ok" data-a="medsync" ${active.encerrada?'disabled':''}>↻ Sincronizar com Instalação</button><button class="sec2" data-a="medsave">Salvar alterações</button><button class="sec2" data-a="medclose" ${active.encerrada?'disabled':''}>${calc.final?'Encerrar Medição Final':'Encerrar Medição Atual e Criar Próxima'}</button><button style="background:${calc.final?'#15803d':'#fee2e2'};color:${calc.final?'#fff':'#b91c1c'};border:1px solid ${calc.final?'#15803d':'#fecaca'}" data-a="medfinal" ${active.encerrada?'disabled':''}>${calc.final?'✓ Medição final ativa':'▣ Marcar Medição Final (devolver retenção retida)'}</button><button class="sec2" data-a="medpaste" ${active.encerrada?'disabled':''}>▤ Colar Medição (Excel)</button><button class="sec2" data-a="medlogo">▧ Logo</button><button class="sec2" data-a="pgprint">Imprimir / Gerar PDF</button></div>
+    <div class="card medicao-controls-card" style="margin:0"><div class="medicao-actions"><input class="medicao-search" data-med-search value="${esc(med.q||'')}" placeholder="🔎 Filtrar medição por referência/tipologia..." style="max-width:250px"><button class="ok" data-a="medsync" ${active.encerrada?'disabled':''}>↻ Sincronizar com Instalação</button><button class="sec2" data-a="medsave">Salvar alterações</button><button class="sec2" data-a="medclose" ${active.encerrada?'disabled':''}>${calc.final?'Encerrar Medição Final':'Encerrar Medição Atual e Criar Próxima'}</button><button style="background:${calc.final?'#15803d':'#fee2e2'};color:${calc.final?'#fff':'#b91c1c'};border:1px solid ${calc.final?'#15803d':'#fecaca'}" data-a="medfinal" ${active.encerrada?'disabled':''}>${calc.final?'✓ Medição final ativa':'▣ Marcar Medição Final (devolver retenção retida)'}</button><button class="sec2" data-a="medpaste" ${active.encerrada?'disabled':''}>▤ Colar Medição (Excel)</button><button class="sec2" data-a="medlogo">▧ Logo</button><button class="sec2" data-a="pgprint">Imprimir / Gerar PDF</button></div>
       <div class="medicao-period"><label>Período inicial para sincronizar<input type="date" data-med-field="periodo_inicio" value="${esc(active.periodo_inicio||period.start)}" ${active.encerrada?'disabled':''}></label><label>Período final para sincronizar<input type="date" data-med-field="periodo_fim" value="${esc(active.periodo_fim||period.end)}" ${active.encerrada?'disabled':''}></label><label>Data da medição<input type="date" data-med-field="data_medicao" value="${esc(active.data_medicao||today())}" ${active.encerrada?'disabled':''}></label><span class="muted noprint" style="font-size:11px">A sincronização usa somente lançamentos dentro deste intervalo, inclusive as duas datas.</span></div></div>
     <div class="medicao-money-grid"><div class="medicao-money area"><div class="l">M² medição selecionada</div><div class="v">${fmt(sumCurrent)} m²</div></div><div class="medicao-money value"><div class="l">Valor medição selecionada</div><div class="v">${medMoney3(sumValue)}</div></div><div class="medicao-money ret"><div class="l">Retenção 5% da medição</div><div class="v">${medMoney3(sumRet)}</div></div><div class="medicao-money ret"><div class="l">Retenção acumulada (retida)</div><div class="v">${medMoney3(sumRetAccum)}</div></div><div class="medicao-money ret"><div class="l">Devolução retenção (medição final)</div><div class="v">${medMoney3(sumRefund)}</div></div><div class="medicao-money liquid"><div class="l">Líquido a pagar</div><div class="v">${medMoney3(sumLiquid)}</div></div></div>
     <div class="card" style="margin:0"><div class="tw"><table class="medicao-table"><thead><tr><th>Referência / Tipologia</th><th>Qtd total</th><th>Área total m²</th><th>M² anterior acumulado</th><th>M² medição selecionada</th><th>M² total acumulado</th><th>Saldo m² a medir</th><th>Valor medição atual (R$)</th><th>Retenção 5% da medição (R$)</th><th>Retenção acumulada retida (R$)</th><th>Devolução retenção (med. final) (R$)</th><th>Líquido a pagar (R$)</th><th>Saldo contrato (R$)</th></tr></thead><tbody>${rowHtml||`<tr><td colspan="13" class="empty">Nenhuma tipologia para exibir com este filtro.</td></tr>`}<tr style="font-weight:900;background:rgba(8,124,255,.09)"><td>TOTAL DA MEDIÇÃO</td><td class="num">${fmt(d.reduce((a,x)=>a+num(x.it.quantidade),0))}</td><td class="num">${fmt(d.reduce((a,x)=>a+x.total,0))}</td><td class="num">${fmt(d.reduce((a,x)=>a+x.prior,0))}</td><td class="num selected-cell">${fmt(sumCurrent)}</td><td class="num">${fmt(sumAccum)}</td><td class="num">${fmt(d.reduce((a,x)=>a+x.remaining,0))}</td><td class="num">${medMoney3(sumValue)}</td><td class="num negative">${medMoney3(sumRet)}</td><td class="num negative">${medMoney3(sumRetAccum)}</td><td class="num positive">${medMoney3(sumRefund)}</td><td class="num positive">${medMoney3(sumLiquid)}</td><td class="num saldo-cell">${medMoney3(d.reduce((a,x)=>a+x.balance,0))}</td></tr></tbody></table></div></div>
     <div class="card" style="margin:0"><div class="medicao-note-head">Considerações desta medição</div><textarea class="medicao-notes" data-med-notes placeholder="Registre os serviços executados, pavimentos, fachadas e observações deste período..." ${active.encerrada?'disabled':''}>${esc(active.consideracoes||'')}</textarea><div class="medicao-subtitle">Período: ${fmtDate(active.periodo_inicio||period.start)} até ${fmtDate(active.periodo_fim||period.end)} • Taxa calculada: ${medMoney3(rate)} por m² • Retenção padrão: 5%</div></div>
-    <div class="card"><h3 style="margin-top:0">Medições da obra</h3>${tbl(['Nº','Data','Período','Status','M² nesta medição','Valor da medição','Considerações','Ações'],ms.map(m=>{const mc=measurementRows(m),n=mc.rows.reduce((a,x)=>a+x.current,0),v=mc.rows.reduce((a,x)=>a+x.currentValue,0);return `<tr><td>${fmt(m.numero)}</td><td>${esc(m.data_medicao||'—')}</td><td>${esc(m.periodo_inicio||'—')} → ${esc(m.periodo_fim||'—')}</td><td>${m.encerrada?'Encerrada':m.medicao_final?'Final':'Aberta'}</td><td class="n">${fmt(n)} m²</td><td class="n">${medMoney3(v)}</td><td>${esc(m.consideracoes||'')}</td><td><button class="mini" data-a="medselect" data-id="${esc(m.id)}">Abrir</button> <button class="mini" data-a="medItems" data-id="${esc(m.id)}">Itens</button> <button class="mini" data-a="edit" data-t="medicoes" data-id="${esc(m.id)}">Editar</button> <button class="mini dg" data-a="del" data-t="medicoes" data-id="${esc(m.id)}">Excluir</button></td></tr>`}).join(''))}</div>
+    <div class="card medicao-history"><h3 style="margin-top:0">Medições da obra</h3>${tbl(['Nº','Data','Período','Status','M² nesta medição','Valor da medição','Considerações','Ações'],ms.map(m=>{const mc=measurementRows(m),n=mc.rows.reduce((a,x)=>a+x.current,0),v=mc.rows.reduce((a,x)=>a+x.currentValue,0);return `<tr><td>${fmt(m.numero)}</td><td>${esc(m.data_medicao||'—')}</td><td>${esc(m.periodo_inicio||'—')} → ${esc(m.periodo_fim||'—')}</td><td>${m.encerrada?'Encerrada':m.medicao_final?'Final':'Aberta'}</td><td class="n">${fmt(n)} m²</td><td class="n">${medMoney3(v)}</td><td>${esc(m.consideracoes||'')}</td><td><button class="mini" data-a="medselect" data-id="${esc(m.id)}">Abrir</button> <button class="mini" data-a="medItems" data-id="${esc(m.id)}">Itens</button> <button class="mini" data-a="edit" data-t="medicoes" data-id="${esc(m.id)}">Editar</button> <button class="mini dg" data-a="del" data-t="medicoes" data-id="${esc(m.id)}">Excluir</button></td></tr>`}).join(''))}</div>
   </div>`;
 }
 async function syncMeasurement(medId){
@@ -879,7 +879,7 @@ function vGraficos(){
   ${chart('LIBERAÇÃO FEM','qtd_fem','#f59e0b')}${chart('FABRICAÇÃO','qtd_fabricada','#3b82f6')}${chart('INSTALAÇÃO','qtd_instalada','#10b981')}
   <div class="card"><h3 style="margin:0 0 8px">RESUMO / AVANÇO GLOBAL</h3><div class="bars" style="justify-content:center;gap:80px">${[['Liberação FEM',m.fem,'#f59e0b'],['Fabricação',m.fab,'#3b82f6'],['Instalação',m.inst,'#10b981']].map(([a,v,c])=>`<div class="bi"><div class="bp">${fmt(v)}%</div><div class="bt"><i style="height:${Math.max(2,v)}%;background:${c}"></i></div><div class="bl">${a}</div></div>`).join('')}</div></div>
   <div class="card"><div class="tb" style="justify-content:space-between"><h3 style="margin:0">INSTALAÇÃO POR PERÍODO</h3><select id="period">${['semanal','quinzenal','mensal','anual'].map(p=>`<option ${S.period===p?'selected':''}>${p}</option>`).join('')}</select></div>${evoChart(R,tot,mx,m.area)}</div>
-  <div class="card"><div class="tb"><h3 style="margin:0">RELATÓRIO DE LANÇAMENTOS DE INSTALAÇÃO</h3><button class="sec2" onclick="print()">🖨 Imprimir</button></div>${tbl(['Data','Referência','Tipologia','Qtd instalada','Área instalada'],L.sort((a,b)=>a.data.localeCompare(b.data)).map(l=>`<tr><td>${new Date(l.data+'T00:00:00').toLocaleDateString('pt-BR')}</td><td>${esc(l.ref)}</td><td>${esc(l.tip)}</td><td class="n">${fmt(l.qtd)}</td><td class="n">${fmt(l.m2)} m²</td></tr>`).join(''))}</div>`;
+  <div class="card"><div class="tb"><h3 style="margin:0">RELATÓRIO DE LANÇAMENTOS DE INSTALAÇÃO</h3><button class="sec2" onclick="printCurrent('Lancamentos-de-Instalacao')">🖨 Imprimir / PDF</button></div>${tbl(['Data','Referência','Tipologia','Qtd instalada','Área instalada'],L.sort((a,b)=>a.data.localeCompare(b.data)).map(l=>`<tr><td>${new Date(l.data+'T00:00:00').toLocaleDateString('pt-BR')}</td><td>${esc(l.ref)}</td><td>${esc(l.tip)}</td><td class="n">${fmt(l.qtd)}</td><td class="n">${fmt(l.m2)} m²</td></tr>`).join(''))}</div>`;
 }
 function vConfig(){return `${ADOAccess.connectionView()}
  <div class="card"><h3 style="margin-top:0">Backup</h3><div class="tb"><button class="sec2" data-a="exp">Exportar JSON</button><button class="sec2" data-a="imp">Importar JSON</button><input type="file" id="impf" accept=".json" hidden></div><p class="muted">A importação adiciona/atualiza registros por id.</p></div>
@@ -1165,8 +1165,8 @@ function diaryReport(d){
   const turnos=DTURNOS.map(([t,l])=>`<tr><th>${l}</th>${DWX.map(w=>`<td style="text-align:center">${d.turnos[t]?.tempo===w?'X':''}</td>`).join('')}<td>${esc(d.turnos[t]?.efetivo||'')}</td></tr>`).join('');
   const tr=(d.tarefas||[]).filter(t=>Object.values(t).some(Boolean)).map((t,i)=>`<tr>${td(t.item||'TR-'+(i+1))}${td(t.empresa)}${td(t.quantidade,'text-align:center')}<td>${nl(t.descricao)}</td><td>${nl(t.observacoes)}</td></tr>`).join('')||'<tr><td colspan="5">&nbsp;</td></tr>';
   const oi=(d.ocorrencias||[]).filter(t=>Object.values(t).some(Boolean)).map((t,i)=>`<tr>${td(t.item||'OI-'+(i+1))}${td(t.empresa)}<td>${nl(t.descricao)}</td><td>${nl(t.tipo)}</td></tr>`).join('')||'<tr><td colspan="4">&nbsp;</td></tr>';
-  const fotos=(d.fotos||[]).map(f=>`<figure><img src="${f.data}"><figcaption><b>${esc((f.tipo&&f.tipo!=='Geral'?f.tipo+' ':'')+(f.item?'ITEM: '+f.item:''))}</b> ${esc(f.legenda||'')}</figcaption></figure>`).join('');
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Diario_de_Obra_${esc((d.obra_nome||'Obra').replace(/[^a-z0-9]+/gi,'_'))}_${esc(d.data)}</title><style>@page{size:A4;margin:10mm}body{font:11px Arial;color:#111;margin:0}table{width:100%;border-collapse:collapse;margin:0 0 8px}th,td{border:1px solid #777;padding:4px 6px;text-align:left;vertical-align:top}th{background:#e5e7eb;text-transform:uppercase;font-size:10px}.t{display:flex;align-items:center;gap:12px;border:1px solid #777;padding:6px;margin-bottom:8px}.t img{height:46px}.t h1{font-size:16px;margin:0;flex:1;text-align:center}.t div{font-weight:700}.sec{background:#1f3a5f;color:#fff;padding:4px 8px;font-weight:700;text-transform:uppercase;margin:8px 0 0}.dw span{display:inline-block;width:20px;text-align:center;border:1px solid #777;margin-right:2px}.dw .on{background:#16a34a;color:#fff;font-weight:700}.sig{margin-top:44px;text-align:center}.sig div{border-top:1px solid #000;width:260px;margin:0 auto;padding-top:4px}.rf{page-break-before:always}.rf figure{display:inline-block;width:48%;margin:0 1% 10px;vertical-align:top;break-inside:avoid}.rf img{width:100%;max-height:300px;object-fit:contain;border:1px solid #999}</style></head><body>
+  const fotos=(d.fotos||[]).map(f=>`<figure><img src="${esc(f.data)}"><figcaption><b>${esc((f.tipo&&f.tipo!=='Geral'?f.tipo+' ':'')+(f.item?'ITEM: '+f.item:''))}</b> ${esc(f.legenda||'')}</figcaption></figure>`).join('');
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Diario_de_Obra_${esc((d.obra_nome||'Obra').replace(/[^a-z0-9]+/gi,'_'))}_${esc(d.data)}</title><style>@page{size:A4;margin:10mm}body{font:11px Arial;color:#111;margin:0}table{width:100%;border-collapse:collapse;margin:0 0 8px}th,td{border:1px solid #777;padding:4px 6px;text-align:left;vertical-align:top}th{background:#e5e7eb;text-transform:uppercase;font-size:10px}.t{display:flex;align-items:center;gap:12px;border:1px solid #777;padding:6px;margin-bottom:8px}.t img{height:46px}.t h1{font-size:16px;margin:0;flex:1;text-align:center}.t div{font-weight:700}.sec{background:#1f3a5f;color:#fff;padding:4px 8px;font-weight:700;text-transform:uppercase;margin:8px 0 0}.dw span{display:inline-block;width:20px;text-align:center;border:1px solid #777;margin-right:2px}.dw .on{background:#16a34a;color:#fff;font-weight:700}.sig{margin-top:44px;text-align:center}.sig div{border-top:1px solid #000;width:260px;margin:0 auto;padding-top:4px}.rf{page-break-before:always}.rf figure{display:inline-block;width:48%;margin:0 1% 10px;vertical-align:top;break-inside:avoid}.rf .t img{width:auto;max-width:90px;height:46px;flex:none}.rf figure img{width:100%;max-height:300px;object-fit:contain;border:1px solid #999}</style></head><body>
   <div class="t"><img src="${logo}"><h1>DIÁRIO DE OBRA (DO)<br><small>${esc(d.obra_nome)}</small></h1><div>Nº ${esc(d.numero||'')}</div></div>
   <table><tr><th style="width:15%">Obra</th>${td(d.obra_nome)}<th style="width:15%">Início da obra</th>${td(br(d.inicio_obra))}<th style="width:15%">Término previsto</th>${td(br(d.termino_previsto))}</tr><tr><th>Cliente</th>${td(d.cliente)}<th>Prazo da obra</th>${td(d.prazo_obra)}<th>Data</th>${td(br(d.data))}</tr><tr><th>Responsável técnico</th>${td(d.responsavel_tecnico)}<th>Dia da semana</th><td class="dw">${DWD.map((l,i)=>`<span class="${i===k?'on':''}">${l}</span>`).join('')}</td><th>Responsável</th>${td(d.responsavel)}</tr></table>
   <div class="sec">Turno / Tempo</div><table><tr><th></th>${DWX.map(w=>`<th style="text-align:center">${w}</th>`).join('')}<th>Efetivo no turno</th></tr>${turnos}</table>
@@ -1175,9 +1175,21 @@ function diaryReport(d){
   ${d.observacoes_gerais?`<div class="sec">Observações gerais</div><p>${nl(d.observacoes_gerais)}</p>`:''}
   <div class="sig"><div>Responsável</div></div>${fotos?`<div class="rf"><div class="t"><img src="${logo}"><h1>Relatório Fotográfico (RF)<br><small>${esc(d.obra_nome)} — ${esc(br(d.data))}</small></h1></div>${fotos}</div>`:''}</body></html>`;
 }
-function diaryPrint(){
-  const d=diaryCollect(),w=window.open('','_blank');if(!w){alert('Permita pop-ups para imprimir o diário.');return}
-  w.document.write(diaryReport(d));w.document.close();setTimeout(()=>{w.focus();w.print()},600);
+async function printCurrent(name){
+  if(!window.adoDesktopPrint){window.print();return;}
+  try{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const result=await window.adoDesktopPrint.saveCurrent(name);
+    if(result?.openError)alert('PDF salvo, mas não foi possível abri-lo: '+result.openError);
+  }catch(error){alert('Não foi possível gerar o PDF: '+error.message);}
+}
+async function diaryPrint(){
+  const d=diaryCollect(),html=diaryReport(d),name=`Diario-de-Obra-${d.data||today()}`;
+  if(window.adoDesktopPrint){const result=await window.adoDesktopPrint.saveDocument(html,name);if(result?.openError)alert('PDF salvo, mas não foi possível abri-lo: '+result.openError);return;}
+  const w=window.open('','_blank');if(!w){alert('Permita pop-ups para imprimir o diário.');return;}
+  w.document.write(html);w.document.close();
+  await Promise.all(Array.from(w.document.images,image=>image.complete?true:new Promise(resolve=>{image.onload=resolve;image.onerror=resolve})));
+  await w.document.fonts.ready;w.focus();w.print();
 }
 /* ---------- Previsão do tempo: Open-Meteo, sem chave no navegador ---------- */
 function weatherPanel(){
@@ -1257,14 +1269,14 @@ window.onhashchange=()=>{const tab=decodeURIComponent(location.hash.slice(1))||'
 
 /* ---------- Impressão isolada + arraste do cronograma ---------- */
 let pmDragId=null,pmPrintCleanup=null;
-function pmStartPrint(mode){
+async function pmStartPrint(mode){
   const _g=$('.pmx-grid');document.documentElement.style.setProperty('--pmx-zoom',mode==='gantt'&&_g?Math.min(1,1010/_g.scrollWidth).toFixed(3):1);
   document.body.classList.remove('pm-print-tasks','pm-print-gantt');
   document.body.classList.add(mode==='gantt'?'pm-print-gantt':'pm-print-tasks');
   const clear=()=>{document.body.classList.remove('pm-print-tasks','pm-print-gantt');document.documentElement.style.removeProperty('--pmx-zoom');window.removeEventListener('afterprint',clear);pmPrintCleanup=null;};
   pmPrintCleanup=clear;window.addEventListener('afterprint',clear,{once:true});
-  window.print();
-  setTimeout(()=>{if(pmPrintCleanup)clear();},1500);
+  try{await printCurrent(mode==='gantt'?'Plano-Mestre-Gantt':'Plano-Mestre-Demandas');}
+  finally{if(window.adoDesktopPrint)clear();else setTimeout(()=>{if(pmPrintCleanup)clear();},30000);}
 }
 function pmShiftDate(date,days){if(!date)return date;const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);}
 async function pmReorderTasks(sourceId,targetId){ADOAccess.assertWrite('eap_tarefas');
@@ -1339,7 +1351,7 @@ function launchModal(id){
 const A={
  agvis:id=>{AG().vis=id;render()},
  agmes:d=>{d=Number(d);const a=AG(),[y,m]=a.mes.split('-').map(Number),n=d?new Date(y,m-1+d,1):new Date();a.mes=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');render()},
- pgprint:()=>window.print(),
+  pgprint:()=>printCurrent(S.tab==='medicoes'?`Boletim-de-Medicao-${MED().id||'Obra'}`:'Pagamento-de-Producao'),
  pghide:async id=>{const x=S.db.pagamentos_producao.find(r=>r.id===id);try{await save('pagamentos_producao',{...x,oculto:!x.oculto});render()}catch(e){alert('Falha: '+e.message)}},
  ccsub:async id=>{if(!await ADOAccess.guard('sub',id))return;CC().sub=id;render()},ccdim:id=>{CC().dim=id;render()},ccclear:()=>{Object.assign(CC(),{o:'',e:'',m:'',d1:'',d2:''});render()},
  medselect:async id=>{MED().id=id;try{localStorage.setItem('ado_medicao_id',id)}catch{};render()},
@@ -1396,7 +1408,7 @@ const A={
  diaryExport:()=>diaryDownload(),
  diaryImport:()=>$('#diaryImportFile').click(),
  diaryPrint:()=>diaryPrint(),
- diaryPdf:()=>{alert('Na janela de impressão, escolha “Salvar como PDF” como destino.');diaryPrint()},
+  diaryPdf:()=>diaryPrint(),
  weatherFetch:async()=>{try{await weatherFetch()}catch(err){S.weather={...(S.weather||{}),city:$('#weatherCity')?.value||'',result:'<p style=\"color:#fca5a5\">Falha ao consultar previsão. Verifique a cidade e a conexão com a internet.</p>'};render();throw err}},
  googleCalendarExport:()=>googleCalendarExport(),
  googleCalendarHelp:()=>googleCalendarHelp(),

@@ -217,6 +217,25 @@ let localOrigin;
             assert.deepEqual(await page.evaluate(keys => keys.filter(key => !ADOAccess.canView(key)), modules), []);
           });
           await page.locator('[data-a="tab"][data-id="producao"]').click();
+          await check('admin: production and measurement print with synthetic values', async () => {
+            await page.emulateMedia({ media: 'print' });
+            assert.deepEqual(await page.locator('.production-table th:last-child').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).display)), ['none', 'none']);
+            const productionFile = path.join(outputRoot, 'print-production-synthetic.pdf');
+            fs.writeFileSync(productionFile, await page.pdf({ format: 'A4', landscape: true, printBackground: true }));
+            await page.evaluate(ids => {
+              S.db.medicoes = [{ id: '00000000-0000-4000-8000-000000000201', obra_id: ids.obra, numero: 2, data_medicao: '2026-10-15', consideracoes: 'Conferência sintética de instalação' }];
+              S.db.medicao_itens = [{ id: '00000000-0000-4000-8000-000000000202', medicao_id: S.db.medicoes[0].id, item_id: ids.item1, m2_medido: 9, valor: 1234.56 }];
+              S.tab = 'medicoes'; render();
+            }, ids);
+            assert.ok((await page.locator('.medicao-table').textContent()).includes('TESTE-1'));
+            assert.equal(await page.locator('.medicao-controls-card').evaluate(node => getComputedStyle(node).display), 'none');
+            assert.equal(await page.locator('.medicao-history th:last-child').evaluate(node => getComputedStyle(node).display), 'none');
+            const measurementFile = path.join(outputRoot, 'print-measurement-synthetic.pdf');
+            fs.writeFileSync(measurementFile, await page.pdf({ format: 'A4', landscape: true, printBackground: true }));
+            assert.ok(fs.statSync(productionFile).size > 2000 && fs.statSync(measurementFile).size > 2000);
+            await page.emulateMedia({ media: 'screen' });
+            await page.evaluate(() => { S.tab = 'producao'; render(); });
+          });
           await check('admin: selection preserves table DOM and horizontal/vertical scroll', async()=>{
             const result=await page.evaluate(()=>{
               const box=document.querySelector('.bulk-mark input'),table=box.closest('table');
