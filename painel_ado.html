@@ -504,7 +504,7 @@ td{border-color:rgba(119,158,187,.18)}
     <button class="drawer-btn" id="btnConfig" data-a="tab" data-id="config" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></svg><span>Configurações</span></button>
   </nav>
   <div class="drawer-bottom">
-    <div class="version">Versão 2.2.2 • Acesso por perfil</div>
+    <div class="version">Versão 2.2.3 • Acesso por perfil</div>
     <div class="status-box"><div class="status-row"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg><span id="tSb">Verificando...</span><b id="dSb"></b></div></div>
   </div>
 </aside>
@@ -1179,17 +1179,21 @@ async function printCurrent(name){
   if(!window.adoDesktopPrint){window.print();return;}
   try{
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    const result=await window.adoDesktopPrint.saveCurrent(name);
-    if(result?.openError)alert('PDF salvo, mas não foi possível abri-lo: '+result.openError);
-  }catch(error){alert('Não foi possível gerar o PDF: '+error.message);}
+    await window.adoDesktopPrint.previewCurrent(name);
+  }catch(error){alert('Não foi possível abrir a pré-visualização: '+error.message);}
 }
 async function diaryPrint(){
   const d=diaryCollect(),html=diaryReport(d),name=`Diario-de-Obra-${d.data||today()}`;
-  if(window.adoDesktopPrint){const result=await window.adoDesktopPrint.saveDocument(html,name);if(result?.openError)alert('PDF salvo, mas não foi possível abri-lo: '+result.openError);return;}
+  if(window.adoDesktopPrint){await window.adoDesktopPrint.previewDocument(html,name);return;}
   const w=window.open('','_blank');if(!w){alert('Permita pop-ups para imprimir o diário.');return;}
   w.document.write(html);w.document.close();
   await Promise.all(Array.from(w.document.images,image=>image.complete?true:new Promise(resolve=>{image.onload=resolve;image.onerror=resolve})));
   await w.document.fonts.ready;w.focus();w.print();
+}
+async function diarySavePdf(){
+  const d=diaryCollect(),html=diaryReport(d),name=`Diario-de-Obra-${d.data||today()}`;
+  if(window.adoDesktopPrint){await window.adoDesktopPrint.saveDocument(html,name);return;}
+  await diaryPrint();
 }
 /* ---------- Previsão do tempo: Open-Meteo, sem chave no navegador ---------- */
 function weatherPanel(){
@@ -1408,7 +1412,7 @@ const A={
  diaryExport:()=>diaryDownload(),
  diaryImport:()=>$('#diaryImportFile').click(),
  diaryPrint:()=>diaryPrint(),
-  diaryPdf:()=>diaryPrint(),
+  diaryPdf:()=>diarySavePdf(),
  weatherFetch:async()=>{try{await weatherFetch()}catch(err){S.weather={...(S.weather||{}),city:$('#weatherCity')?.value||'',result:'<p style=\"color:#fca5a5\">Falha ao consultar previsão. Verifique a cidade e a conexão com a internet.</p>'};render();throw err}},
  googleCalendarExport:()=>googleCalendarExport(),
  googleCalendarHelp:()=>googleCalendarHelp(),
