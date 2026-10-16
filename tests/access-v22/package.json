@@ -9,7 +9,8 @@
     "policy": "node policy-test.cjs",
     "edge": "node edge-test.cjs",
     "ui": "node access-ui-harness.cjs",
-    "desktop": "node desktop-test.cjs"
+    "desktop": "node desktop-test.cjs",
+    "print": "node print-test.cjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.10",

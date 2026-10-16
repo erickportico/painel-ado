@@ -1,4 +1,5 @@
 const { app, BrowserWindow, shell } = require("electron");
+const { registerPrintHandler } = require("./desktop-print.js");
 const fs = require("fs");
 const path = require("path");
 
@@ -71,7 +72,8 @@ async function createWindow(origin) {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      preload: path.join(__dirname, "desktop-print-preload.js")
     }
   });
 
@@ -100,6 +102,7 @@ async function createWindow(origin) {
     }
   });
 
+  registerPrintHandler(mainWindow, origin);
   mainWindow.once("ready-to-show", () => mainWindow.show());
   await mainWindow.loadURL(`${origin}/`);
 }
