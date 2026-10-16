@@ -57,8 +57,21 @@ function registerPrintHandler(mainWindow, origin) {
         const previewPath = path.join(previewDir, pdfName(request.name));
         try {
           await fs.writeFile(previewPath, pdf);
-          const openError = await shell.openPath(previewPath);
-          if (openError) throw new Error(`Não foi possível abrir a pré-visualização: ${openError}`);
+          const previewWindow = new BrowserWindow({
+            parent: mainWindow,
+            title: `Pré-visualização — ${request.name || "Painel ADO"}`,
+            width: 1250,
+            height: 900,
+            minWidth: 700,
+            minHeight: 550,
+            autoHideMenuBar: true,
+            webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+          });
+          previewWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+          previewWindow.on("closed", () => {
+            fs.rm(previewDir, { recursive: true, force: true }).catch(() => {});
+          });
+          await previewWindow.loadFile(previewPath);
           return { previewed: true, filePath: previewPath };
         } catch (error) {
           await fs.rm(previewDir, { recursive: true, force: true });
