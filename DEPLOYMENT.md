@@ -24,9 +24,10 @@ estiver em uso por outro aplicativo, feche-o ou escolha outra saída de build.
 O EXE e o site usam a mesma base Supabase, mas possuem sessões e dados de navegador
 separados. Atualizar a web não atualiza o EXE já distribuído.
 
-No EXE 2.2.2, **Imprimir / PDF** gera o documento no próprio aplicativo, solicita
-onde salvá-lo e abre o PDF no visualizador padrão do Windows para conferência e
-impressão física. No site, a mesma ação usa a prévia de impressão do navegador.
+No EXE 2.2.3, **Imprimir / PDF** abre primeiro o documento no visualizador padrão
+de PDF do Windows, onde é possível conferir as páginas e imprimir. O botão
+**Salvar PDF** do Diário de Obra continua solicitando o destino do arquivo.
+No site, **Imprimir / PDF** usa a prévia de impressão do navegador.
 O Diário de Obra também inclui suas fotos no relatório; o Plano Mestre imprime
 somente demandas ou Gantt conforme o botão escolhido.
 

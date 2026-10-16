@@ -44,12 +44,27 @@ function registerPrintHandler(mainWindow, origin) {
     }
     const documentReport = request?.kind === "document";
     if (!documentReport && request?.kind !== "current") throw new Error("Tipo de impressão inválido.");
+    const action = request?.action || "save";
+    if (action !== "save" && action !== "preview") throw new Error("Ação de impressão inválida.");
     let report;
     try {
       report = documentReport ? await renderDocument(request.html, origin) : { contents: mainWindow.webContents, close: async () => {} };
       if (!documentReport) mainWindow.setBackgroundColor("#ffffff");
       const pdf = await report.contents.printToPDF({ pageSize: "A4", landscape: !documentReport, preferCSSPageSize: true, printBackground: true, margins: { top: 0.32, bottom: 0.32, left: 0.32, right: 0.32 } });
       if (!pdf.subarray(0, 5).equals(Buffer.from("%PDF-")) || pdf.length < 1000) throw new Error("O documento impresso ficou vazio.");
+      if (action === "preview") {
+        const previewDir = await fs.mkdtemp(path.join(app.getPath("temp"), "ado-preview-"));
+        const previewPath = path.join(previewDir, pdfName(request.name));
+        try {
+          await fs.writeFile(previewPath, pdf);
+          const openError = await shell.openPath(previewPath);
+          if (openError) throw new Error(`Não foi possível abrir a pré-visualização: ${openError}`);
+          return { previewed: true, filePath: previewPath };
+        } catch (error) {
+          await fs.rm(previewDir, { recursive: true, force: true });
+          throw error;
+        }
+      }
       const selection = await dialog.showSaveDialog(mainWindow, {
         title: "Salvar relatório em PDF",
         defaultPath: path.join(app.getPath("documents"), pdfName(request.name)),
