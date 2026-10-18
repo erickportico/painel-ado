@@ -1,6 +1,6 @@
 {
   "name": "acompanhamento-obras-v2",
-  "version": "2.2.4",
+  "version": "2.2.5",
   "private": true,
   "description": "Painel de Acompanhamento de Obras V2",
   "main": "desktop-main.js",
@@ -35,6 +35,8 @@
       "ado-login-obra.png",
       "ado-access.css",
       "ado-access.js",
+      "ado-indicators.js",
+      "ado-indicators.css",
       "ado-config.js",
       "desktop-main.js",
       "desktop-print.js",

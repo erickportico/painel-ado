@@ -25,6 +25,7 @@ skills-lock.json
 
 # Empacotamento e perfis locais do aplicativo
 .build-cache/
+.build-tools/
 release/
 .painel-ado-profile/
 .painel-ado-data/

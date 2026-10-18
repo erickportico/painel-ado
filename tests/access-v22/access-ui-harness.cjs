@@ -74,7 +74,7 @@ async function passwordFieldLayout(page) {
   return { label, field };
 }
 
-const allowedLocal = new Set(['painel_ado.html', 'ado-access.js', 'ado-access.css', 'ado-logo-main.png', 'ado-logo-clean.png', 'ado-background.jpg', 'ado-login-obra.png', 'vendor/supabase.js']);
+const allowedLocal = new Set(['painel_ado.html', 'ado-access.js', 'ado-access.css', 'ado-indicators.js', 'ado-indicators.css', 'ado-logo-main.png', 'ado-logo-clean.png', 'ado-background.jpg', 'ado-login-obra.png', 'vendor/supabase.js']);
 const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg', '.png': 'image/png' };
 const server = http.createServer((request, response) => {
   const url = new URL(request.url, 'http://localhost');
@@ -210,6 +210,17 @@ let localOrigin;
           state.profile.security_version=2;
         });
         await check(`${scenario}: synthetic ${role} signs in`, async () => { await login(page, role); assert.ok((await page.locator('#accessSession').textContent()).includes(role)); });
+        await check(`${scenario}: indicators use the selected work and respect module permissions`, async () => {
+          await page.locator('#btnIndicadores').click();
+          assert.equal(await page.locator('#ttl').textContent(), 'Painel de Indicadores');
+          assert.ok((await page.locator('#view').textContent()).includes('Obra fictícia de verificação'));
+          assert.ok((await page.locator('#view').textContent()).includes('Área prevista'));
+          assert.equal(await page.locator('.ind-tile').count() > 0, true);
+          if (role === 'visitante') assert.equal(await page.locator('.ind-panel').filter({hasText:'Custos por categoria'}).count(), 0);
+          await page.locator('[data-a="indRefresh"]').click();
+          assert.equal(await page.locator('#ttl').textContent(), 'Painel de Indicadores');
+          await page.locator('#btnHome').click();
+        });
         if (scenario === 'desktop-admin') {
           await check('admin: every rendered module tab is available', async () => {
             const buttons = await page.locator('[data-a="tab"]').evaluateAll(nodes => nodes.map(node => ({ id: node.dataset.id, hidden: node.hidden })));

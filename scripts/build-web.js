@@ -4,9 +4,9 @@ const path = require('node:path');
 const vm = require('node:vm');
 const root = path.resolve(__dirname, '..');
 const out = path.join(root, 'public');
-const assets = ['ado-config.js', 'ado-access.js', 'ado-access.css', 'ado-login-obra.png', 'ado-background.jpg', 'ado-logo-main.png', 'ado-logo-clean.png',
+const assets = ['ado-config.js', 'ado-access.js', 'ado-access.css', 'ado-indicators.js', 'ado-indicators.css', 'ado-login-obra.png', 'ado-background.jpg', 'ado-logo-main.png', 'ado-logo-clean.png',
   'vendor/supabase.js', 'vendor/SUPABASE-LICENSE.txt'];
-for (const script of ['ado-config.js','ado-access.js']) new vm.Script(fs.readFileSync(path.join(root,script),'utf8'),{filename:script});
+for (const script of ['ado-config.js','ado-access.js','ado-indicators.js']) new vm.Script(fs.readFileSync(path.join(root,script),'utf8'),{filename:script});
 const html = fs.readFileSync(path.join(root, 'painel_ado.html'), 'utf8');
 for (const [i, match] of [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].entries()) {
   if (!/\bsrc\s*=/.test(match[1])) new vm.Script(match[2], { filename: `painel-script-${i}.js` });
