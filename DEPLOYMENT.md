@@ -5,10 +5,11 @@ para estado da entrega, ativação coordenada, contas e limites dos testes.
 
 ## Fonte da interface
 
-Edite `painel_ado.html`, `ado-access.js` e `ado-access.css`. O `index.html`
+Edite `painel_ado.html`, `ado-access.js`, `ado-access.css`,
+`ado-indicators.js` e `ado-indicators.css`. O `index.html`
 da raiz redireciona ao painel oficial. Não edite a pasta gerada `public/`.
 Execute `node scripts/build-web.js`: ele verifica a sintaxe e publica somente
-12 arquivos permitidos. A saída recebe o mesmo HTML em index.html e painel_ado.html.
+14 arquivos permitidos. A saída recebe o mesmo HTML em index.html e painel_ado.html.
 
 ## Vercel
 
@@ -24,7 +25,7 @@ estiver em uso por outro aplicativo, feche-o ou escolha outra saída de build.
 O EXE e o site usam a mesma base Supabase, mas possuem sessões e dados de navegador
 separados. Atualizar a web não atualiza o EXE já distribuído.
 
-No EXE 2.2.4, **Imprimir / PDF** abre primeiro uma janela de pré-visualização
+Nos EXEs 2.2.4 e 2.2.5, **Imprimir / PDF** abre primeiro uma janela de pré-visualização
 do próprio aplicativo, onde é possível conferir as páginas e imprimir ou salvar. O botão
 **Salvar PDF** do Diário de Obra continua solicitando o destino do arquivo.
 No site, **Imprimir / PDF** usa a prévia de impressão do navegador.
@@ -48,7 +49,7 @@ referenciavam arquivos ausentes. Os testes atuais estão em `tests/access-v22`.
 ## Organização da pasta
 
 Mantenha os arquivos de código rastreados pelo Git, `.env` apenas no computador,
-`node_modules/` para execução local e `release/v2.2.1/` para o EXE atual.
+`node_modules/` para execução local e `release/` para os pacotes Windows.
 `public/` e `.build-cache/` são saídas geradas e ignoradas pelo Git. Backups,
 lançadores antigos e versões anteriores do EXE devem ficar fora do projeto.
 Não remova perfis de versões anteriores enquanto algum aplicativo ainda os usar.
