@@ -107,4 +107,75 @@ ok('Investigação: ado-indicators calcula released/fabricated/installed separad
 
 const vc=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'..','vercel.json'),'utf8'));
 ok('B10 vercel.json tem rewrite /(.*) -> painel_ado.html',()=>assert.ok(vc.rewrites.some(r=>r.source==='/(.*)'&&r.destination==='/painel_ado.html')));
+
+// --- Clientes v2.3.0 (CNPJ ou CPF, D7 alterada) ---
+const cliBlock=html.match(/\/\* ===== Clientes v2\.3\.0[\s\S]*?\/\* ===== fim Clientes v2\.3\.0 ===== \*\//);
+assert.ok(cliBlock,'bloco Clientes v2.3.0 nao encontrado no painel_ado.html');
+const escFn=v=>String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const cliCtx={console,esc:escFn,S:{db:{clientes:[
+ {id:'c-jardins',nome:'Condomínio Jardins Medical',tipo_documento:'cnpj',documento:'48211040000109',tipo:'condominio',cidade:'João Pessoa',uf:'PB',ativo:true},
+ {id:'c-brisas',nome:'WM Engenharia LTDA',tipo_documento:'cnpj',documento:null,tipo:'empresa',ativo:true},
+ {id:'c-inativo',nome:'Cliente Inativo SA',tipo_documento:'cnpj',documento:'11222333000181',tipo:'empresa',ativo:false},
+],obras:[
+ {id:'o-jardins',nome:'Jardins Medical - P09125',cliente:'Condomínio Jardins Medical',cliente_id:'c-jardins'},
+ {id:'o-brisas',nome:'Condomínio Brisas de Camboinha',cliente:'WM Engenharia LTDA',cliente_id:null},
+ {id:'o-antiga',nome:'Obra Antiga',cliente:'Cliente Só Texto',cliente_id:null},
+]}}};
+vm.createContext(cliCtx);
+vm.runInContext(cliBlock[0]+'\n globalThis.__c={somenteDigitos,validaCNPJ,validaCPF,validaDocumento,formataDocumento,rotuloDocumento,formataCEP,formataTelefone,clienteDe,obrasDeCliente,clienteRotulo,clienteOptions,clienteCell,clientePre,obraPre};',cliCtx);
+const C=cliCtx.__c;
+ok('CNPJ valido 48.211.040/0001-09 (Jardins Medical)',()=>assert.equal(C.validaCNPJ('48.211.040/0001-09'),true));
+ok('CNPJ valido 35.457.670/0001-16 (Portico, referencia)',()=>assert.equal(C.validaCNPJ('35.457.670/0001-16'),true));
+ok('CNPJ digito errado rejeitado',()=>assert.equal(C.validaCNPJ('48.211.040/0001-08'),false));
+ok('CNPJ com 13 digitos rejeitado',()=>assert.equal(C.validaCNPJ('48.211.040/0001-0'),false));
+ok('CNPJ com 14 digitos iguais rejeitado',()=>assert.equal(C.validaCNPJ('11.111.111/1111-11'),false));
+ok('CNPJ com letras rejeitado',()=>assert.equal(C.validaCNPJ('48.211.040/0001-0A'),false));
+ok('CPF valido 111.444.777-35',()=>assert.equal(C.validaCPF('111.444.777-35'),true));
+ok('CPF digito errado rejeitado',()=>assert.equal(C.validaCPF('111.444.777-36'),false));
+ok('CPF com 11 digitos iguais rejeitado',()=>assert.equal(C.validaCPF('111.111.111-11'),false));
+ok('CPF com 10 digitos rejeitado',()=>assert.equal(C.validaCPF('111.444.777-3'),false));
+ok('Normalizacao: documento formatado vira so digitos',()=>assert.equal(C.somenteDigitos('48.211.040/0001-09'),'48211040000109'));
+ok('Formatacao CNPJ',()=>assert.equal(C.formataDocumento({tipo_documento:'cnpj',documento:'48211040000109'}),'48.211.040/0001-09'));
+ok('Formatacao CPF',()=>assert.equal(C.formataDocumento({tipo_documento:'cpf',documento:'11144477735'}),'111.444.777-35'));
+ok('Formatacao CEP',()=>assert.equal(C.formataCEP('58041020'),'58041-020'));
+ok('Formatacao telefone',()=>assert.equal(C.formataTelefone('83999998888'),'(83) 99999-8888'));
+ok('clientePre aceita cliente novo com CNPJ e normaliza',()=>{const o={id:'c-novo',nome:'  Construtora Teste LTDA ',documento:'35.457.670/0001-16',cep:'58041-020'};C.clientePre(o);assert.equal(o.nome,'Construtora Teste LTDA');assert.equal(o.documento,'35457670000116');assert.equal(o.tipo_documento,'cnpj');assert.equal(o.cep,'58041020');});
+ok('clientePre infere CPF pelo tamanho (11 digitos)',()=>{const o={id:'c-pf',nome:'Pessoa Fisica',tipo_documento:'cnpj',documento:'111.444.777-35'};C.clientePre(o);assert.equal(o.tipo_documento,'cpf');assert.equal(o.documento,'11144477735');});
+throws('clientePre rejeita CNPJ invalido',()=>C.clientePre({id:'c-x',nome:'X',documento:'48.211.040/0001-08'}),/inválido/);
+throws('clientePre rejeita duplicata com formatacao diferente',()=>C.clientePre({id:'c-x',nome:'Outro Nome',documento:'48.211.040/0001-09'}),/Já existe um cliente/);
+throws('clientePre exige documento na criacao',()=>C.clientePre({id:'c-semdoc',nome:'Sem Documento'}),/Informe o CNPJ/);
+ok('clientePre permite editar migrado sem documento (documento pendente)',()=>{const o={id:'c-brisas',nome:'WM Engenharia LTDA',documento:null,contato_nome:'Fulano'};C.clientePre(o);assert.equal(o.documento,null);});
+throws('clientePre rejeita e-mail invalido',()=>C.clientePre({id:'c-x',nome:'X',documento:'35.457.670/0001-16',contato_email:'invalido'}),/E-mail/);
+throws('clientePre rejeita UF invalida',()=>C.clientePre({id:'c-x',nome:'X',documento:'35.457.670/0001-16',uf:'XX'}),/UF/);
+throws('clientePre rejeita CEP com 3 digitos',()=>C.clientePre({id:'c-x',nome:'X',documento:'35.457.670/0001-16',cep:'123'}),/CEP/);
+ok('clienteDe resolve nome e documento por cliente_id',()=>{const c=C.clienteDe({cliente_id:'c-jardins',cliente:'Texto Antigo'});assert.equal(c.nome,'Condomínio Jardins Medical');assert.equal(c.documento,'48211040000109');});
+ok('clienteDe usa texto como fallback sem cliente_id',()=>{const c=C.clienteDe({cliente:'WM Engenharia LTDA'});assert.equal(c.nome,'WM Engenharia LTDA');assert.equal(c.documento,undefined);});
+ok('clienteDe devolve nulo sem cliente_id nem texto',()=>assert.equal(C.clienteDe({}),null));
+ok('clienteCell mostra CNPJ formatado',()=>assert.ok(C.clienteCell({cliente_id:'c-jardins'}).includes('48.211.040/0001-09')));
+ok('clienteCell marca documento pendente',()=>assert.ok(C.clienteCell({cliente_id:'c-brisas'}).includes('documento pendente')));
+ok('obrasDeCliente conta obras vinculadas',()=>{assert.equal(C.obrasDeCliente('c-jardins').length,1);assert.equal(C.obrasDeCliente('c-brisas').length,0);});
+ok('clienteOptions exclui inativo e termina em + Novo cliente',()=>{const o=C.clienteOptions();assert.ok(o.some(([v,l])=>l.includes('Jardins Medical')));assert.ok(!o.some(([v])=>v==='c-inativo'));assert.equal(o[o.length-1][0],'__novo__');});
+ok('clienteOptions inclui o inativo quando e o atual da obra',()=>assert.ok(C.clienteOptions('c-inativo').some(([v])=>v==='c-inativo')));
+throws('obraPre exige cliente na criacao',()=>C.obraPre({id:'o-nova',nome:'Nova',cliente_id:null}),/Selecione um cliente/);
+ok('obraPre preenche snapshot do nome ao selecionar cliente',()=>{const o={id:'o-nova',nome:'Nova',cliente_id:'c-jardins'};C.obraPre(o);assert.equal(o.cliente,'Condomínio Jardins Medical');});
+ok('obraPre permite editar obra antiga sem cliente_id e mantem texto',()=>{const o={id:'o-antiga',nome:'Obra Antiga',cliente:'Cliente Só Texto',cliente_id:null};C.obraPre(o);assert.equal(o.cliente,'Cliente Só Texto');});
+throws('obraPre rejeita __novo__ nao concluido',()=>C.obraPre({id:'o-nova',nome:'Nova',cliente_id:'__novo__'}),/Conclua o cadastro/);
+throws('obraPre rejeita cliente_id inexistente',()=>C.obraPre({id:'o-nova',nome:'Nova',cliente_id:'c-inexistente'}),/não encontrado/);
+// Presença de 'clientes' nas listas (R1)
+const serverJs=fs.readFileSync(require('node:path').join(__dirname,'..','server.js'),'utf8');
+const edgeTs=fs.readFileSync(require('node:path').join(__dirname,'..','supabase/functions/ado-access/index.ts'),'utf8');
+const policyTest=fs.readFileSync(require('node:path').join(__dirname,'access-v22/policy-test.cjs'),'utf8');
+const policySql=fs.readFileSync(require('node:path').join(__dirname,'..','supabase/access-v22/access-policy.sql'),'utf8');
+ok("clientes em T (painel_ado.html, 15 tabelas)",()=>assert.ok(html.includes("const T=['obras','clientes'")));
+ok('clientes em TABLES (server.js)',()=>assert.ok(serverJs.includes('"clientes"')));
+ok('clientes em tables (Edge Function)',()=>assert.ok(edgeTs.includes("'clientes'")));
+ok('clientes em tables (policy-test.cjs)',()=>assert.ok(policyTest.includes("'clientes'")));
+ok('clientes em modules_for + laco RLS + ado_delete_records (access-policy.sql)',()=>assert.ok(policySql.includes("when 'clientes'")&&policySql.includes("'obras','clientes'")&&policySql.includes("'obras','clientes','colaboradores'")));
+ok('clientes em reads (espelha obras) e writes [config] (ado-access.js)',()=>assert.ok(accessJs.includes("clientes:Object.keys(modules)")&&accessJs.includes("clientes:['config']")));
+ok("clientes em historyTables (ado-access.js)",()=>assert.ok(accessJs.includes("clientes:'Clientes'")));
+ok('vConfig tem secao Clientes com tabela clientes-table',()=>assert.ok(html.includes('>Clientes<')&&html.includes('clientes-table')));
+ok('FORMS registra clientes com clientePre',()=>assert.ok(html.includes("clientes:['Cliente',F.cliente,clientePre]")));
+ok('Formulario de obra usa select de cliente com + Novo cliente',()=>assert.ok(html.includes("clienteOptions(row?.cliente_id)")&&html.includes("'+ Novo cliente'")));
+ok('Versao 2.3.0 no painel e no package.json',()=>{assert.ok(html.includes('Versão 2.3.0'));assert.equal(JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'..','package.json'),'utf8')).version,'2.3.0');});
+ok('Migracao 001_clientes.sql existe com seed Jardins + restrict',()=>{const mig=fs.readFileSync(require('node:path').join(__dirname,'..','supabase/migrations/001_clientes.sql'),'utf8');assert.ok(mig.includes('48211040000109')&&mig.includes('on delete restrict')&&mig.includes('clientes_documento_unique')&&mig.includes('Jardins Medical - P09125')&&mig.includes('documento pendente'));});
 console.log(`\n${pass} verificacoes PASS`);
