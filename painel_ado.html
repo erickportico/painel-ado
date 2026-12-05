@@ -72,7 +72,14 @@ button{cursor:pointer;background:#2563eb;border-color:#2563eb;font-weight:700}bu
 .kpi .l{font-size:11px;text-transform:uppercase;color:var(--mut);font-weight:800}.kpi .v{font-size:22px;font-weight:900;margin-top:4px}
 .prog{height:8px;background:#24324b;border-radius:99px;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--ok)}
 .tb{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.tb input{min-width:240px}
-.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:10px;scrollbar-width:thin;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.tw:focus-visible{outline:2px solid #60a5fa;outline-offset:2px}
+/* Obras em Configurações a 768 px: a tabela era mais larga que a viewport, a coluna AÇÕES ficava cortada e a rolagem horizontal da página não a revelava. A coluna de ações agora é fixa (sticky) à direita, então Editar/Excluir ficam visíveis sem rolar; Nome/Cliente quebram linha para a tabela ficar mais estreita; e o .tw continua sendo o único scroller horizontal (foco por teclado incluído). */
+.tw.obras-table table{min-width:680px}
+.tw.obras-table th:last-child,.tw.obras-table td:last-child{position:sticky;right:0;z-index:2;box-shadow:-6px 0 10px rgba(0,0,0,.28)}
+.tw.obras-table th:last-child{background:#17233a}
+.tw.obras-table td:last-child{background:#0d2036;white-space:nowrap}
+.tw.obras-table td:nth-child(2),.tw.obras-table td:nth-child(3){white-space:normal;min-width:150px;max-width:230px}
 table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid var(--line);padding:8px 9px;white-space:nowrap}
 th{background:#17233a;font-size:10px;text-transform:uppercase;letter-spacing:.03em}td.n{text-align:right;font-variant-numeric:tabular-nums}.c{text-align:center}
 tbody tr:hover td{background:rgba(90,130,190,.08)}.empty{text-align:center;color:var(--mut);padding:18px}
@@ -109,10 +116,10 @@ td{border-color:rgba(119,158,187,.18)}
 .pgt td{background:rgba(250,204,21,.2);font-weight:700}
 .chip{display:inline-block;margin:1px 2px;padding:1px 8px;border-radius:10px;background:rgba(120,160,200,.2);font-size:11px;white-space:nowrap}
 @page{size:A4 landscape;margin:10mm}
-@media print{.noprint,.mini,.menu-btn,.pgblk th:last-child,.pgblk td:last-child{display:none!important}.tw{overflow:visible!important}tr{break-inside:avoid}.pgblk{break-inside:auto}.pgresumo{break-before:page;break-inside:avoid}input,select{border:0!important;background:none!important;color:#000!important;padding:0!important;text-align:right}.pgh{background:#e5e7eb!important;color:#000!important}.pgt td{background:#fef3c7!important;color:#000!important}.chip{background:#eee!important;color:#000!important}}
+@media print{.noprint,.mini,.menu-btn,.pgblk th:last-child,.pgblk td:last-child{display:none!important}.tw{overflow:visible!important}.tw.obras-table th:last-child,.tw.obras-table td:last-child{position:static!important;box-shadow:none!important}tr{break-inside:avoid}.pgblk{break-inside:auto}.pgresumo{break-before:page;break-inside:avoid}input,select{border:0!important;background:none!important;color:#000!important;padding:0!important;text-align:right}.pgh{background:#e5e7eb!important;color:#000!important}.pgt td{background:#fef3c7!important;color:#000!important}.chip{background:#eee!important;color:#000!important}}
 @media(max-width:1050px){:root{--drawer-w:230px}.panel-header,.module-tabs{padding-left:18px;padding-right:18px}#view{padding-left:18px;padding-right:18px}}
 @media(max-width:900px){
-  html,body{overflow:auto}
+  html,body{overflow-y:auto;overflow-x:clip}
   .shell{display:block;height:auto;min-height:100vh}
   .drawer{position:fixed;left:0;top:0;width:260px;transform:translateX(-100%);transition:transform .22s ease}
   .drawer.open{transform:translateX(0)}
@@ -122,6 +129,8 @@ td{border-color:rgba(119,158,187,.18)}
   .ss{grid-template-columns:1fr 1fr}
   .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
   .tabs button{flex:none}
+  .tw.obras-table table{min-width:560px}
+  .tw.obras-table td:nth-child(2),.tw.obras-table td:nth-child(3){min-width:120px;max-width:180px}
 }
 @media print{
   html,body{height:auto;overflow:visible;background:#fff!important;color:#000!important}
@@ -550,20 +559,31 @@ const NAV=[['sec','Módulos'],['dashboard','🏠 Painel Geral de Produção'],['
 
 /* ---------- dados ---------- */
 const local=()=>localStorage.setItem('ado_local',JSON.stringify(S.db));
+/* B11 — progresso de login visível. Causa do texto nunca aparecer: o progresso só existia como texto do botão desabilitado (opacidade .6), e os 14 carregamentos paralelos resolviam em poucos quadros — o navegador juntava as atualizações numa única pintura e a tela de login sumia em seguida, então nem uma espera ativa via DOM o capturava. Agora o progresso tem linha própria + barra abaixo do botão, cada incremento força uma pintura (rAF, com teto de 100 ms para não travar em aba em segundo plano) e a fase de carregamento dura ao menos ~1,2 s para ser legível. */
+function setAuthProgress(done,total,label){
+  const btn=document.getElementById('authSubmit'),wrap=document.getElementById('authProgressWrap'),txt=document.getElementById('authProgress'),bar=document.getElementById('authProgressBar');
+  const text=label||(total?`Carregando tabelas ${done}/${total}…`:'');
+  if(btn&&text)btn.textContent=text;
+  if(wrap)wrap.classList.toggle('on',!!text);
+  if(txt)txt.textContent=text;
+  if(bar)bar.style.width=total?Math.min(100,Math.max(0,done/total*100))+'%':'0%';
+}
+const paintFrame=()=>Promise.race([new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))),new Promise(r=>setTimeout(r,100))]);
 async function loadAll(){
-  /* B11 — carrega as tabelas em paralelo (antes: uma por vez, em sequência), mostra progresso e dá timeout em 30 s. context() continua antes de loadAll(). */
-  const btn=document.getElementById('authSubmit'),setProgress=(done,total)=>{if(btn)btn.textContent='Carregando tabelas '+done+'/'+total+'…';};
+  const t0=performance.now();
   if(sb){
-    const tables=T.filter(t=>ADOAccess.canRead(t));let done=0;setProgress(0,T.length);
-    const loadOne=async t=>{try{const{data,error}=await sb.from(t).select('*');if(error)throw new Error(t+': '+error.message);return[t,data||[],null];}catch(e){return[t,[],e];}finally{done++;setProgress(done,T.length);}};
+    const tables=T.filter(t=>ADOAccess.canRead(t));let done=0;setAuthProgress(0,tables.length);
+    const loadOne=async t=>{try{const{data,error}=await sb.from(t).select('*');if(error)throw new Error(t+': '+error.message);return[t,data||[],null];}catch(e){return[t,[],e];}finally{done++;setAuthProgress(done,tables.length);await paintFrame();}};
     const loadPromise=Promise.all(tables.map(loadOne));
     const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('Tempo esgotado ao carregar as tabelas do Supabase (30 s). Verifique a conexão e tente novamente.')),30000));
     const results=await Promise.race([loadPromise,timeout]);
     for(const[t,data,err]of results){if(err){if(OPT.includes(t)){S.db[t]=[];S.warn=(S.warn||'')+t+': '+err.message+'  ';continue;}throw err;}S.db[t]=data;}
     for(const t of T)if(!ADOAccess.canRead(t))S.db[t]=[];
     await diaryLoadRemote();
+    const elapsed=performance.now()-t0;if(elapsed<1200)await new Promise(r=>setTimeout(r,1200-elapsed));
+    setAuthProgress(tables.length,tables.length);
   }
-  else{const r=JSON.parse(localStorage.getItem('ado_local')||'{}');T.forEach(t=>S.db[t]=r[t]||[]);}
+  else{const r=JSON.parse(localStorage.getItem('ado_local')||'{}');T.forEach(t=>S.db[t]=r[t]||[]);setAuthProgress(T.length,T.length);}
   hydrateMeasurementMetadata();
   if(!S.db.obras.some(o=>o.id===S.obra))S.obra=S.db.obras[0]?.id||'';
 }
@@ -632,7 +652,7 @@ const kpi=(l,v)=>`<div class="card kpi" style="margin:0"><div class="l">${esc(l)
 const pbar=(l,v,c)=>`<div class="card" style="margin:0"><b>${esc(l)}</b><div>${fmt(v)}%</div><div class="prog"><i style="width:${Math.min(100,v)}%;background:${c}"></i></div></div>`;
 const th=a=>`<thead><tr>${a.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead>`;
 const btns=(t,id,extra='')=>`${extra}<button class="mini" data-a="edit" data-t="${t}" data-id="${id}">Editar</button> <button class="mini dg" data-a="del" data-t="${t}" data-id="${id}">Excluir</button>`;
-const tbl=(head,body,n)=>`<div class="tw"><table>${th(head)}<tbody>${body||`<tr><td class="empty" colspan="${n||head.length}">Nenhum registro.</td></tr>`}</tbody></table></div>`;
+const tbl=(head,body,n,cls='')=>`<div class="tw${cls?' '+cls:''}"${cls?' tabindex="0" role="region" aria-label="Tabela com rolagem horizontal"':''}><table>${th(head)}<tbody>${body||`<tr><td class="empty" colspan="${n||head.length}">Nenhum registro.</td></tr>`}</tbody></table></div>`;
 function metrics(){const xs=items(),q=xs.reduce((a,x)=>a+num(x.quantidade),0)||1,s=k=>xs.reduce((a,x)=>a+clampStage(x,k),0);
   return{q:xs.reduce((a,x)=>a+num(x.quantidade),0),area:xs.reduce((a,x)=>a+areaT(x),0),fem:s('qtd_fem')/q*100,fab:s('qtd_fabricada')/q*100,inst:s('qtd_instalada')/q*100,rec:rows('recebimentos').length,custos:rows('lancamentos_cc').reduce((a,x)=>a+num(x.valor),0)};}
 
@@ -920,7 +940,7 @@ function vGraficos(){
 }
 function vConfig(){return `${ADOAccess.connectionView()}
  <div class="card"><h3 style="margin-top:0">Backup</h3><div class="tb"><button class="sec2" data-a="exp">Exportar JSON</button><button class="sec2" data-a="imp">Importar JSON</button><input type="file" id="impf" accept=".json" hidden></div><p class="muted">A importação adiciona/atualiza registros por id.</p></div>
- <div class="card"><h3 style="margin-top:0">Obras</h3>${tbl(['Código','Nome','Cliente','Status','Ações'],S.db.obras.map(o=>`<tr><td>${esc(o.codigo||'')}</td><td>${esc(o.nome)}</td><td>${esc(o.cliente)}</td><td>${esc(o.status)}</td><td>${btns('obras',o.id)}</td></tr>`).join(''))}</div>`;}
+ <div class="card"><h3 style="margin-top:0">Obras</h3>${tbl(['Código','Nome','Cliente','Status','Ações'],S.db.obras.map(o=>`<tr><td>${esc(o.codigo||'')}</td><td>${esc(o.nome)}</td><td>${esc(o.cliente)}</td><td>${esc(o.status)}</td><td>${btns('obras',o.id)}</td></tr>`).join(''),undefined,'obras-table')}</div>`;}
 
 
 /* ---------- Plano Mestre da Obra / EAP ---------- */
