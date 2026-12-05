@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
 const {PGlite}=require(process.env.ADO_TEST_PGLITE || '@electric-sql/pglite');
 const db=new PGlite();
 const ids={admin:'2855897f-fa4c-4765-ada3-fb0416439279',otherAdmin:'00000000-0000-4000-8000-000000000002',user:'00000000-0000-4000-8000-000000000003',visitor:'00000000-0000-4000-8000-000000000004',obra:'00000000-0000-4000-8000-000000000005',item:'00000000-0000-4000-8000-000000000006'};
-const tables=['obras','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas','diario_obra'];
+const tables=['obras','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas','diario_obra','clientes'];
 async function actor(role,id){await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.query("select set_config('request.jwt.claim.role',$1,false)",[role]);await db.exec('set role '+role);}
 async function denied(sql,params=[]){let error;try{await db.query(sql,params);}catch(e){error=e;}assert.ok(error,'A operação deveria ser negada: '+sql);return error.message;}
 (async()=>{
@@ -12,13 +12,16 @@ async function denied(sql,params=[]){let error;try{await db.query(sql,params);}c
   await db.query('insert into painel_perfis(id,email,nome,perfil,abas) values($1,$2,$2,$3,$4)',[ids[key],email,role,role==='admin'?[]:['producao']]);
  }
  for(const table of tables){
-  const extra=table==='obras'?'':',obra_id uuid references public.obras(id) on delete cascade';
-  const fields=table==='eap_tarefas'?',pai_id uuid references public.eap_tarefas(id) on delete cascade,predecessora_id uuid references public.eap_tarefas(id) on delete set null':table==='lancamentos_cc'?',documento text':'';
+  // Clientes v2.3.0: sem obra_id (o cliente não pertence a uma obra; é o contrário).
+  const extra=(table==='obras'||table==='clientes')?'':',obra_id uuid references public.obras(id) on delete cascade';
+  const fields=table==='eap_tarefas'?',pai_id uuid references public.eap_tarefas(id) on delete cascade,predecessora_id uuid references public.eap_tarefas(id) on delete set null':table==='lancamentos_cc'?',documento text':table==='clientes'?',nome text':'';
   await db.exec(`create table public.${table}(id uuid primary key${extra}${fields});alter table public.${table} enable row level security;create policy legacy_open on public.${table} for all to anon,authenticated using(true) with check(true);`);
  }
  for(const table of ['painel_dados','painel_nuvem','painel_registros','painel_arquivos'])await db.exec(`create table public.${table}(id uuid primary key);alter table public.${table} enable row level security;create policy legacy_open on public.${table} for all to anon,authenticated using(true) with check(true);`);
  await db.exec('alter table public.painel_perfis enable row level security;create policy old_profiles on public.painel_perfis for all to anon,authenticated using(true) with check(true);grant all on all tables in schema public to public,anon,authenticated,service_role;');
  await db.query('insert into obras(id) values($1)',[ids.obra]);await db.query('insert into itens_producao values($1,$2)',[ids.item,ids.obra]);
+ // Clientes v2.3.0: obras.cliente_id com on delete restrict (001_clientes.sql).
+ await db.exec(`alter table public.obras add column cliente_id uuid references public.clientes(id) on delete restrict;`);
  // Reproduz o trigger antigo que aceitava um perfil arbitrário informado no signup.
  await db.exec(`create function public.handle_new_user() returns trigger language plpgsql security definer set search_path=public as $$begin insert into public.painel_perfis(id,email,nome,perfil,ativo) values(new.id,new.email,new.email,coalesce(new.raw_user_meta_data->>'perfil','visitante'),true);return new;end$$;create trigger on_auth_user_created after insert on auth.users for each row execute function public.handle_new_user();`);
  const sql=fs.readFileSync(path.join(__dirname,'../../supabase/access-v22/access-policy.sql'),'utf8');await db.exec(sql);
@@ -57,6 +60,19 @@ async function denied(sql,params=[]){let error;try{await db.query(sql,params);}c
  assert.equal((await db.query('delete from itens_producao returning id')).rows.length,0);
  await denied('select public.ado_delete_records($1,$2,$3,true)',[ids.visitor,'itens_producao',[ids.item]]);
  await actor('authenticated',ids.user);await db.query('insert into itens_producao values($1,$2)',['00000000-0000-4000-8000-000000000009',ids.obra]);
+ // Clientes v2.3.0: leitura espelha obras (qualquer aba liberada lê); escrita só com 'config'.
+ const clienteId='00000000-0000-4000-8000-000000000050',clienteComObra='00000000-0000-4000-8000-000000000051';
+ await actor('authenticated',ids.visitor);assert.equal((await db.query('select * from clientes')).rows.length,0);
+ await denied('insert into clientes(id,nome) values($1,$2)',[clienteId,'Visitante']);
+ await actor('authenticated',ids.user);await denied('insert into clientes(id,nome) values($1,$2)',[clienteId,'Usuário sem config']);
+ await actor('authenticated',ids.admin);await db.query('insert into clientes(id,nome) values($1,$2)',[clienteId,'Administrador']);
+ assert.equal((await db.query('delete from clientes returning id')).rows.length,0); // exclusão direta negada
+ await db.query('insert into clientes(id,nome) values($1,$2)',[clienteComObra,'Com obra']);
+ await db.query('update obras set cliente_id=$1 where id=$2',[clienteComObra,ids.obra]);
+ await actor('service_role');await denied('select public.ado_delete_records($1,$2,$3,false)',[ids.admin,'clientes',[clienteComObra]]); // FK on delete restrict
+ const delCli=await db.query('select public.ado_delete_records($1,$2,$3,false) as count',[ids.admin,'clientes',[clienteId]]);assert.equal(delCli.rows[0].count,1);
+ await db.query('update obras set cliente_id=null where id=$1',[ids.obra]);
+ await actor('authenticated',ids.user);
  await denied('select public.handle_new_user()');
  assert.equal((await db.query('select * from agenda_eventos')).rows.length,0);assert.equal((await db.query('select * from painel_perfis')).rows.length,1);
  await denied('insert into agenda_eventos values($1,$2)',['00000000-0000-4000-8000-000000000010',ids.obra]);
