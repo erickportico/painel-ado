@@ -12,6 +12,12 @@ const ctx={console};
 vm.createContext(ctx);
 vm.runInContext(helpers+'\n'+unitSrc[0]+'\n globalThis.__h={round2,clampStage,stagePct,validateItem,unit,areaT};',ctx);
 const {round2,clampStage,stagePct,validateItem,unit,areaT}=ctx.__h;
+// --- v2.4.0: helpers Custos/Pagamento (M1-M12)
+const m240=html.match(/\/\* v240-helpers-start \*\/[\s\S]*?\/\* v240-helpers-end \*\//);
+assert.ok(m240,'helpers v2.4.0 nao encontrados no painel_ado.html');
+vm.runInContext(`S={db:{centros_custo:[],taxas_pagamento:[],pagamentos_historico:[],pagamentos_pagos:[]}};launches=()=>[];arr=v=>Array.isArray(v)?v:[];today=()=>'2026-12-05';\n`+m240[0]+`\n globalThis.__v={ccCategoriaDe,ccStatusDe,custoGerado,splitPgPesos,splitPg,taxaEfetivaDe,pgPagoTotalDe,validaBaixa,installedM2De,installedM2NaDataDe,validaM2De,parsePesos};`,ctx);
+const {ccCategoriaDe,ccStatusDe,custoGerado,splitPgPesos,taxaEfetivaDe,pgPagoTotalDe,validaBaixa,installedM2De,installedM2NaDataDe,validaM2De,parsePesos}=ctx.__v;
+const splitPgV=ctx.__v.splitPg; // splitPg local (B8) já existe neste arquivo
 let pass=0; const ok=(name,fn)=>{try{fn();pass++;console.log('PASS',name);}catch(e){console.log('FAIL',name,'->',e.message);process.exitCode=1;}};
 const throws=(name,fn,pat)=>ok(name,()=>{assert.throws(fn,pat);});
 
@@ -176,6 +182,84 @@ ok("clientes em historyTables (ado-access.js)",()=>assert.ok(accessJs.includes("
 ok('vConfig tem secao Clientes com tabela clientes-table',()=>assert.ok(html.includes('>Clientes<')&&html.includes('clientes-table')));
 ok('FORMS registra clientes com clientePre',()=>assert.ok(html.includes("clientes:['Cliente',F.cliente,clientePre]")));
 ok('Formulario de obra usa select de cliente com + Novo cliente',()=>assert.ok(html.includes("clienteOptions(row?.cliente_id)")&&html.includes("'+ Novo cliente'")));
-ok('Versao 2.3.0 no painel e no package.json',()=>{assert.ok(html.includes('Versão 2.3.0'));assert.equal(JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'..','package.json'),'utf8')).version,'2.3.0');});
+ok('Versao 2.4.0 no painel e no package.json',()=>{assert.ok(html.includes('Versão 2.4.0'));assert.equal(JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'..','package.json'),'utf8')).version,'2.4.0');});
 ok('Migracao 001_clientes.sql existe com seed Jardins + restrict',()=>{const mig=fs.readFileSync(require('node:path').join(__dirname,'..','supabase/migrations/001_clientes.sql'),'utf8');assert.ok(mig.includes('48211040000109')&&mig.includes('on delete restrict')&&mig.includes('clientes_documento_unique')&&mig.includes('Jardins Medical - P09125')&&mig.includes('documento pendente'));});
+
+// --- v2.4.0 (M1-M12): Centro de Custos / Pagamento de Produção ---
+// M1: um lançamento tem um único centro de custo; categoria em texto não agrupa
+ok('M1 ccCategoriaDe usa o centro de custo, nao a categoria em texto',()=>{assert.equal(ccCategoriaDe({centro_custo_id:'cc1',categoria:'Texto antigo'},[{id:'cc1',nome:'Materiais'}]),'Materiais');});
+ok('M1 ccCategoriaDe sem centro = Sem centro de custo',()=>{assert.equal(ccCategoriaDe({categoria:'Texto antigo'},[{id:'cc1',nome:'Materiais'}]),'Sem centro de custo');});
+// M2: status calculado (Vencido nunca é gravado)
+ok('M2 ccStatusDe Pago nao vira Vencido',()=>assert.equal(ccStatusDe({status:'Pago',data_vencimento:'2026-01-01'},'2026-12-05'),'Pago'));
+ok('M2 ccStatusDe A pagar com vencimento passado = Vencido',()=>assert.equal(ccStatusDe({status:'A pagar',data_vencimento:'2026-12-04'},'2026-12-05'),'Vencido'));
+ok('M2 ccStatusDe A pagar com vencimento futuro = A pagar',()=>assert.equal(ccStatusDe({status:'A pagar',data_vencimento:'2026-12-31'},'2026-12-05'),'A pagar'));
+ok('M2 ccStatusDe Lançado sem vencimento = Lançado',()=>assert.equal(ccStatusDe({status:'Lançado'},'2026-12-05'),'Lançado'));
+// M7/D8: lançamento gerado pelo Pagamento
+ok('M7 custoGerado detecta PGPROD: e origem pagamento_producao',()=>{assert.equal(custoGerado({documento:'PGPROD:abc:1:P'}),true);assert.equal(custoGerado({origem:'pagamento_producao'}),true);assert.equal(custoGerado({documento:'NF 123'}),false);});
+// M9/M10: divisão com peso opcional; resto dos centavos para o maior peso
+ok('M10 splitPgPesos 952.25 / 2 iguais soma 952.25',()=>{const v=splitPgPesos(952.25,['a','b']);assert.deepEqual(v,[476.12,476.13]);assert.equal(round2(v[0]+v[1]),952.25);});
+ok('M10 splitPgPesos 100 / 3 soma 100',()=>{const v=splitPgPesos(100,['a','b','c']);assert.deepEqual(v,[33.34,33.33,33.33]);assert.equal(round2(v[0]+v[1]+v[2]),100);});
+ok('M10 splitPgPesos com pesos 2:1',()=>{const v=splitPgPesos(100,['a','b'],{a:2,b:1});assert.deepEqual(v,[66.67,33.33]);});
+ok('M10 splitPgPesos resto negativo vai para o maior peso (0.05, 1:2:3)',()=>{const v=splitPgPesos(0.05,['a','b','c'],{a:1,b:2,c:3});assert.deepEqual(v,[0.01,0.02,0.02]);assert.equal(round2(v[0]+v[1]+v[2]),0.05);});
+ok('M10 splitPgPesos resto negativo vai para o maior peso (0.06, 3:1)',()=>{const v=splitPgPesos(0.06,['a','b'],{a:3,b:1});assert.deepEqual(v,[0.04,0.02]);assert.equal(round2(v[0]+v[1]),0.06);});
+ok('M10 splitPgPesos pesos zerados viram divisao igual',()=>{assert.deepEqual(splitPgPesos(100,['a','b'],{a:0,b:0}),[50,50]);});
+ok('M10 splitPgPesos sem pessoas = []',()=>assert.equal(JSON.stringify(splitPgPesos(100,[])),'[]'));
+ok('M10 splitPg sem pesos divide igual',()=>assert.deepEqual(splitPgV(100,['a','b','c']),[33.34,33.33,33.33]));
+// M9: taxa efetiva — a mais específica vence
+const taxas=[
+ {colaborador_id:'c1',obra_id:null,tipologia:null,taxa_prof:6,taxa_ajud:4,ativo:true},
+ {colaborador_id:'c1',obra_id:'o1',tipologia:null,taxa_prof:7,taxa_ajud:5,ativo:true},
+ {colaborador_id:'c1',obra_id:'o1',tipologia:'Janela',taxa_prof:8,taxa_ajud:6,ativo:true},
+ {colaborador_id:'c1',obra_id:'o1',tipologia:'Janela',taxa_prof:99,taxa_ajud:99,ativo:false},
+ {colaborador_id:'c1',obra_id:null,tipologia:null,taxa_prof:5,taxa_ajud:3,vigencia_inicio:'2027-01-01',ativo:true},
+];
+ok('M9 taxa mais especifica (obra+tipologia) vence',()=>assert.equal(taxaEfetivaDe(taxas,'c1','prof','o1','Janela','2026-12-05'),8));
+ok('M9 taxa por obra vence a generica',()=>assert.equal(taxaEfetivaDe(taxas,'c1','prof','o1','Porta','2026-12-05'),7));
+ok('M9 taxa generica quando nao ha especifica',()=>assert.equal(taxaEfetivaDe(taxas,'c1','ajud','o2','Porta','2026-12-05'),4));
+ok('M9 taxa inativa e futura sao ignoradas',()=>assert.equal(taxaEfetivaDe(taxas,'c1','prof','o9','X','2026-12-05'),6));
+ok('M9 sem taxa retorna null (fallback 6/4 no painel)',()=>assert.equal(taxaEfetivaDe([],'c9','prof','o1','Janela','2026-12-05'),null));
+// M12: histórico de pagamentos
+ok('M12 pgPagoTotalDe soma baixas e estornos do historico',()=>assert.equal(pgPagoTotalDe([{colaborador_id:'c1',mes:'2026-12',valor:100},{colaborador_id:'c1',mes:'2026-12',valor:-40},{colaborador_id:'c1',mes:'2026-11',valor:999}],[],'c1','2026-12'),60));
+ok('M12 pgPagoTotalDe sem historico usa pagamentos_pagos (legado)',()=>assert.equal(pgPagoTotalDe([],[{colaborador_id:'c1',mes:'2026-12',valor_pago:476.13}],'c1','2026-12'),476.13));
+ok('M12 pgPagoTotalDe vazio = 0',()=>assert.equal(pgPagoTotalDe([],[],'c1','2026-12'),0));
+// M8: validação da baixa
+throws('M8 validaBaixa bloqueia pagar mais que o saldo',()=>validaBaixa(952.25,0,952.26),/saldo a receber/);
+throws('M8 validaBaixa bloqueia valor zero',()=>validaBaixa(952.25,0,0),/maior que zero/);
+ok('M8 validaBaixa permite exatamente o saldo',()=>validaBaixa(952.25,476.13,476.12));
+// M11: metragem instalada e bloqueio de divergência (D4 alterada)
+const launchesM2=[{item_id:'i1',data:'2026-12-04',m2:43.95},{item_id:'i1',data:'2026-12-18',m2:146.5},{item_id:'i2',data:'2026-12-04',m2:10}];
+ok('M11 installedM2De soma o mes do item',()=>assert.equal(installedM2De(launchesM2,'i1','2026-12'),190.45));
+ok('M11 installedM2De ignora outro mes',()=>assert.equal(installedM2De(launchesM2,'i1','2026-11'),0));
+ok('M11 installedM2NaDataDe soma so a data',()=>assert.equal(installedM2NaDataDe(launchesM2,'i1','2026-12-04'),43.95));
+ok('M11 validaM2De aceita m2 igual ao instalado',()=>validaM2De(190.45,190.45,0,false));
+ok('M11 validaM2De aceita quando nao ha instalado no mes',()=>validaM2De(10,0,0,false));
+throws('M11 validaM2De BLOQUEIA m2 divergente (D4)',()=>validaM2De(100,190.45,0,false),/difere da metragem instalada/);
+ok('M11 validaM2De importado vale pela data, nao pelo mes',()=>validaM2De(43.95,190.45,43.95,true));
+throws('M11 validaM2De importado com data divergente bloqueia',()=>validaM2De(50,190.45,43.95,true),/difere da metragem instalada/);
+// M10: pesos
+ok('M10 parsePesos posicional "2,1"',()=>assert.equal(JSON.stringify(parsePesos('2,1',['a','b'])),JSON.stringify({a:2,b:1})));
+ok('M10 parsePesos nomeado "b:3"',()=>assert.equal(JSON.stringify(parsePesos('b:3',['a','b'])),JSON.stringify({b:3})));
+ok('M10 parsePesos vazio = {} (peso 1 para todos)',()=>assert.equal(JSON.stringify(parsePesos('',['a','b'])),'{}'));
+throws('M10 parsePesos rejeita peso zero',()=>parsePesos('0,1',['a','b']),/maior que zero/);
+throws('M10 parsePesos rejeita id desconhecido',()=>parsePesos('z:2',['a','b']),/desconhecido/);
+// Reconciliação R$ 1.237,93 (Pagamento) vs R$ 1.237,94 (Centro de Custos)
+ok('Reconciliacao: partes arredondadas isoladamente somavam 0,01 acima do total',()=>{const exibido=[476.125,476.125].map(v=>round2(v));assert.equal(round2(exibido[0]+exibido[1]),952.26);const comSplit=splitPgPesos(952.25,['a','b']);assert.equal(round2(comSplit[0]+comSplit[1]),952.25);});
+// --- Verificações estáticas v2.4.0 no código ---
+ok('M1 vCustos agrupa por centro de custo (ccCategoria)',()=>assert.ok(html.includes('ccGrp(rs,ccCategoria)')));
+ok('M1 Previsto x Lançado por centro_custo_id',()=>assert.ok(html.includes('x.centro_custo_id===cc.id')&&html.includes("total da obra")));
+ok('M2/M3 formulario de custo tem documento, vencimento e status; sem categoria',()=>{assert.ok(html.includes("k:'documento'")&&html.includes("k:'data_vencimento'")&&html.includes("k:'status'"));assert.ok(!html.includes("{k:'categoria',l:'Categoria'}"));});
+ok('M4 grafico clicavel: ccChartClick filtra Despesas',()=>assert.ok(html.includes('function ccChartClick(dim,label)')&&html.includes('c.cat={dim,val:label}')&&html.includes('data-cc-dim')));
+ok('M5 Ultimo mes no filtro e Custo por dia com regra na tela',()=>{assert.ok(html.includes('Último mês no filtro')&&html.includes('dia(s) com lançamento'));assert.ok(!html.includes("li('Último mês',"));});
+ok('M6 Previsto x Lançado com alerta de estouro',()=>assert.ok(html.includes('acima do previsto')&&html.includes('sem previsto')));
+ok('M7 pgSync respeita oculto e pghide chama pgSync',()=>assert.ok(html.includes('if(o.oculto)return;')&&html.includes('await pgSync(nx)')));
+ok('M7 lancamento gerado nao pode ser excluido no Centro de Custos',()=>assert.ok(html.includes('não pode ser excluído aqui')));
+ok('M8 resumo mostra saldo e alerta de pago acima do total',()=>assert.ok(html.includes('Pagamento acima do total a receber neste mês')&&html.includes("'Saldo'")));
+ok('M9 taxas_pagamento e pagamentos_historico em T e OPT (tolerancia pre-migracao)',()=>{const t=html.match(/const T=\[[^\]]+\];const OPT=\[[^\]]+\];/)[0];assert.ok(t.includes("'taxas_pagamento'")&&t.includes("'pagamentos_historico'"));});
+ok('M9 vColab tem card de taxas de pagamento',()=>assert.ok(html.includes('Taxas de pagamento')&&html.includes('data-t="taxas_pagamento"')));
+ok('M11 pgForm confere m2 e bloqueia divergencia',()=>assert.ok(html.includes('pgValidaM2(o)')&&html.includes('difere da metragem instalada')));
+ok('M12 historico substitui pagamentos_pagos no resumo',()=>assert.ok(html.includes('pgPagoTotal(id,p.mes)')&&html.includes('Histórico de pagamentos')));
+ok('M12 pgBaixaModal e estorno existem',()=>assert.ok(html.includes('function pgBaixaModal(id)')&&html.includes('pgEstornoBaixa')));
+ok('v2.4.0 taxas e historico nas 4 listas',()=>{assert.ok(serverJs.includes('"taxas_pagamento"')&&serverJs.includes('"pagamentos_historico"'));assert.ok(edgeTs.includes("'taxas_pagamento'")&&edgeTs.includes("'pagamentos_historico'"));assert.ok(policySql.includes("when 'taxas_pagamento'")&&policySql.includes("when 'pagamentos_historico'"));assert.ok(accessJs.includes("taxas_pagamento:['pagamento'")&&accessJs.includes("pagamentos_historico:['pagamento'"));});
+ok('v2.4.0 taxas e historico em tables (policy-test.cjs)',()=>assert.ok(policyTest.includes("'taxas_pagamento'")&&policyTest.includes("'pagamentos_historico'")));
+ok('Migracao 002 existe com taxas, historico, centro_custo_id e levantamento 3.4',()=>{const mig=fs.readFileSync(require('node:path').join(__dirname,'..','supabase/migrations/002_custos_pagamento.sql'),'utf8');assert.ok(mig.includes('taxas_pagamento')&&mig.includes('pagamentos_historico')&&mig.includes('centro_custo_id')&&mig.includes('3.4')&&mig.includes('ORDEM DE PUBLICAÇÃO')&&mig.includes('pagamentos_pagos'));});
 console.log(`\n${pass} verificacoes PASS`);
