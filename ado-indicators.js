@@ -11,7 +11,8 @@ function vIndicadores(){
   const project=O(),production=read('itens_producao')?items():[];
   const totalQty=production.reduce((sum,item)=>sum+num(item.quantidade),0);
   const totalArea=production.reduce((sum,item)=>sum+areaT(item),0);
-  const stage=key=>production.reduce((sum,item)=>sum+Math.min(Math.max(0,num(item[key])),Math.max(0,num(item.quantidade)))*unit(item),0);
+  /* B1 — mesma contagem travada do painel principal (clampStage); fallback para o cálculo anterior se o helper ainda não existir. */
+  const stage=key=>production.reduce((sum,item)=>sum+(typeof clampStage==='function'?clampStage(item,key):Math.min(Math.max(0,num(item[key])),Math.max(0,num(item.quantidade))))*unit(item),0);
   const installed=stage('qtd_instalada'),fabricated=stage('qtd_fabricada'),released=stage('qtd_fem');
   const percent=(value,total)=>total>0?Math.min(100,Math.max(0,value/total*100)):0;
   const costs=read('lancamentos_cc')?rows('lancamentos_cc'):[];

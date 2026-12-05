@@ -4,6 +4,10 @@
   "buildCommand": "node scripts/build-web.js",
   "installCommand": "node --version",
   "outputDirectory": "public",
+  "rewrites": [
+    { "source": "/painel_ado.html", "destination": "/painel_ado.html" },
+    { "source": "/(.*)", "destination": "/painel_ado.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

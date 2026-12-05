@@ -81,7 +81,8 @@ td.fem{background:rgba(255,120,0,.07)}td.fab{background:rgba(0,119,190,.07)}td.i
 .ss{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}.ss>div{border:1px solid var(--line);border-radius:10px;padding:12px;background:rgba(15,25,43,.7)}
 .ss .fem{border-color:rgba(255,145,0,.55);background:rgba(255,145,0,.1)}.ss .fab{border-color:rgba(0,153,255,.55);background:rgba(0,153,255,.1)}.ss .inst{border-color:rgba(0,205,105,.55);background:rgba(0,205,105,.1)}
 .ss .t{font-size:11px;font-weight:800;text-transform:uppercase}.ss .v{font-size:20px;font-weight:900;margin-top:4px}.ss .s{font-size:12px;opacity:.9;margin-top:3px}
-.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}.tabs button{background:transparent;border:0;border-radius:9px 9px 0 0;opacity:.6;text-transform:uppercase;font-size:12px}.tabs button.active{opacity:1;background:rgba(75,115,180,.18);box-shadow:inset 0 -3px 0 #60a5fa}
+/* B7 — abas com quebra de linha e rolagem horizontal em telas estreitas (768 px): nenhuma seção fica inacessível. */
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;overflow-x:auto;scrollbar-width:thin}.tabs button{flex:none;white-space:nowrap;background:transparent;border:0;border-radius:9px 9px 0 0;opacity:.6;text-transform:uppercase;font-size:12px}.tabs button.active{opacity:1;background:rgba(75,115,180,.18);box-shadow:inset 0 -3px 0 #60a5fa}
 .bars{display:flex;align-items:flex-end;gap:22px;min-height:230px;padding:16px;overflow-x:auto;border-top:1px solid var(--line)}
 .bars>:first-child{margin-left:auto}.bars>:last-child{margin-right:auto}
 .bi{width:84px;min-width:84px;display:flex;flex-direction:column;align-items:center;gap:6px;justify-content:flex-end}.bt{height:160px;width:52px;display:flex;align-items:flex-end;background:rgba(30,41,59,.4);border-radius:7px 7px 0 0;overflow:hidden}.bt i{display:block;width:100%}
@@ -119,6 +120,8 @@ td{border-color:rgba(119,158,187,.18)}
   #view{overflow:visible}
   .menu-btn{display:inline-block}
   .ss{grid-template-columns:1fr 1fr}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tabs button{flex:none}
 }
 @media print{
   html,body{height:auto;overflow:visible;background:#fff!important;color:#000!important}
@@ -532,7 +535,11 @@ td{border-color:rgba(119,158,187,.18)}
 "use strict";
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=v=>String(v??"").replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-const num=v=>Number(v)||0,fmt=v=>num(v).toLocaleString("pt-BR",{maximumFractionDigits:2}),money=v=>num(v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const num=v=>Number(v)||0,round2=v=>Math.round((num(v)+Number.EPSILON)*100)/100,fmt=v=>round2(v).toLocaleString("pt-BR",{maximumFractionDigits:2}),money=v=>round2(v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+/* B1/B8 — única fonte de verdade para estágios e arredondamento. Área = quantidade x largura x altura. */
+const clampStage=(x,k)=>Math.max(0,Math.min(num(x.quantidade),num(x[k])));
+const stagePct=(x,k)=>{const t=num(x.quantidade);return t?clampStage(x,k)/t*100:0;};
+const validateItem=o=>{const q=num(o.quantidade);if(!(q>=1))throw new Error('Quantidade deve ser ao menos 1.');if(!(num(o.largura_m)>0))throw new Error('Largura (m) deve ser maior que 0.');if(!(num(o.altura_m)>0))throw new Error('Altura (m) deve ser maior que 0.');for(const[k,l]of[['qtd_fem','Liberação (FEM)'],['qtd_fabricada','Fabricação'],['qtd_instalada','Instalação']]){const v=num(o[k]);if(v<0||v>q)throw new Error(l+' não pode ser menor que 0 nem maior que a quantidade ('+q+').');}};
 const today=()=>new Date().toISOString().slice(0,10),uid=()=>crypto.randomUUID();
 const T=['obras','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas'];const OPT=['lancamentos_instalacao','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto'];
 let sb=null;const K=Object.freeze({u:window.ADO_CONFIG?.url||'',k:window.ADO_CONFIG?.publishableKey||''});
@@ -544,7 +551,18 @@ const NAV=[['sec','Módulos'],['dashboard','🏠 Painel Geral de Produção'],['
 /* ---------- dados ---------- */
 const local=()=>localStorage.setItem('ado_local',JSON.stringify(S.db));
 async function loadAll(){
-  if(sb){for(const t of T){if(!ADOAccess.canRead(t)){S.db[t]=[];continue;}const{data,error}=await sb.from(t).select('*');if(error){if(OPT.includes(t)){S.db[t]=[];S.warn=(S.warn||'')+t+': '+error.message+'  ';continue}throw new Error(t+': '+error.message)}S.db[t]=data||[];}await diaryLoadRemote();}
+  /* B11 — carrega as tabelas em paralelo (antes: uma por vez, em sequência), mostra progresso e dá timeout em 30 s. context() continua antes de loadAll(). */
+  const btn=document.getElementById('authSubmit'),setProgress=(done,total)=>{if(btn)btn.textContent='Carregando tabelas '+done+'/'+total+'…';};
+  if(sb){
+    const tables=T.filter(t=>ADOAccess.canRead(t));let done=0;setProgress(0,T.length);
+    const loadOne=async t=>{try{const{data,error}=await sb.from(t).select('*');if(error)throw new Error(t+': '+error.message);return[t,data||[],null];}catch(e){return[t,[],e];}finally{done++;setProgress(done,T.length);}};
+    const loadPromise=Promise.all(tables.map(loadOne));
+    const timeout=new Promise((_,rej)=>setTimeout(()=>rej(new Error('Tempo esgotado ao carregar as tabelas do Supabase (30 s). Verifique a conexão e tente novamente.')),30000));
+    const results=await Promise.race([loadPromise,timeout]);
+    for(const[t,data,err]of results){if(err){if(OPT.includes(t)){S.db[t]=[];S.warn=(S.warn||'')+t+': '+err.message+'  ';continue;}throw err;}S.db[t]=data;}
+    for(const t of T)if(!ADOAccess.canRead(t))S.db[t]=[];
+    await diaryLoadRemote();
+  }
   else{const r=JSON.parse(localStorage.getItem('ado_local')||'{}');T.forEach(t=>S.db[t]=r[t]||[]);}
   hydrateMeasurementMetadata();
   if(!S.db.obras.some(o=>o.id===S.obra))S.obra=S.db.obras[0]?.id||'';
@@ -581,8 +599,9 @@ function measurementDefaults(m){const ms=rows('medicoes').filter(x=>num(x.numero
 function localeNum(value){let s=String(value??'').trim().replace(/[R$\s]/g,'');if(!s)return 0;if(s.includes(',')&&s.includes('.'))s=s.replace(/\./g,'').replace(',','.');else if(s.includes(','))s=s.replace(',','.');const n=Number(s);return Number.isFinite(n)?n:0}
 async function del(t,id){return ADOAccess.remove(t,[id],{confirm:false});}
 const O=()=>S.db.obras.find(o=>o.id===S.obra),rows=t=>S.db[t].filter(x=>x.obra_id===S.obra),items=()=>rows('itens_producao');
-const unit=x=>num(x.area_unitaria_m2)||num(x.largura_m)*num(x.altura_m);
-const areaT=x=>num(x.area_total_m2)||num(x.quantidade)*unit(x);
+/* B1/B2 — área sempre calculada: unitária = largura x altura; total = quantidade x largura x altura. Valores armazenados errados não sobrepõem o cálculo. */
+const unit=x=>num(x.largura_m)*num(x.altura_m);
+const areaT=x=>round2(num(x.quantidade)*unit(x));
 
 /* ---------- UI base ---------- */
 let modalReturnFocus=null;
@@ -614,7 +633,7 @@ const pbar=(l,v,c)=>`<div class="card" style="margin:0"><b>${esc(l)}</b><div>${f
 const th=a=>`<thead><tr>${a.map(x=>`<th>${esc(x)}</th>`).join('')}</tr></thead>`;
 const btns=(t,id,extra='')=>`${extra}<button class="mini" data-a="edit" data-t="${t}" data-id="${id}">Editar</button> <button class="mini dg" data-a="del" data-t="${t}" data-id="${id}">Excluir</button>`;
 const tbl=(head,body,n)=>`<div class="tw"><table>${th(head)}<tbody>${body||`<tr><td class="empty" colspan="${n||head.length}">Nenhum registro.</td></tr>`}</tbody></table></div>`;
-function metrics(){const xs=items(),q=xs.reduce((a,x)=>a+num(x.quantidade),0)||1,s=k=>xs.reduce((a,x)=>a+Math.min(num(x.quantidade),num(x[k])),0);
+function metrics(){const xs=items(),q=xs.reduce((a,x)=>a+num(x.quantidade),0)||1,s=k=>xs.reduce((a,x)=>a+clampStage(x,k),0);
   return{q:xs.reduce((a,x)=>a+num(x.quantidade),0),area:xs.reduce((a,x)=>a+areaT(x),0),fem:s('qtd_fem')/q*100,fab:s('qtd_fabricada')/q*100,inst:s('qtd_instalada')/q*100,rec:rows('recebimentos').length,custos:rows('lancamentos_cc').reduce((a,x)=>a+num(x.valor),0)};}
 
 /* ---------- formulários ---------- */
@@ -628,7 +647,7 @@ const F={
  cc:[{k:'codigo',l:'Código'},{k:'nome',l:'Nome'},{k:'ativo',l:'Ativo',t:'select',bool:1,o:[['true','Sim'],['false','Não']]}]
 };
 const withObra=o=>{o.obra_id=S.obra};
-const itemPre=o=>{withObra(o);o.area_unitaria_m2=num(o.largura_m)*num(o.altura_m);o.area_total_m2=o.area_unitaria_m2*num(o.quantidade);o.qtd_fem??=0;o.qtd_fabricada??=0;o.qtd_instalada??=0;};
+const itemPre=o=>{withObra(o);o.qtd_fem??=0;o.qtd_fabricada??=0;o.qtd_instalada??=0;validateItem(o);o.area_unitaria_m2=round2(num(o.largura_m)*num(o.altura_m));o.area_total_m2=round2(o.area_unitaria_m2*num(o.quantidade));o.qtd_fem=clampStage(o,'qtd_fem');o.qtd_fabricada=clampStage(o,'qtd_fabricada');o.qtd_instalada=clampStage(o,'qtd_instalada');};
 const recPre=o=>{withObra(o);o.status=num(o.quantidade_recebida)>=num(o.quantidade_prevista)?'Recebido':'Pendente';};
 const FORMS={itens_producao:['Item de produção',F.item,itemPre],recebimentos:['Recebimento',F.rec,recPre],medicoes:['Medição',F.med,withObra],lancamentos_cc:['Lançamento',F.custo,o=>{withObra(o);o.status??='Lançado'}],colaboradores:['Colaborador',F.col],agenda_eventos:['Compromisso',()=>agFields(),o=>agPre(o)],centros_custo:['Centro de custo',F.cc],obras:['Obra',F.obra]};
 function openForm(t,id){
@@ -648,10 +667,11 @@ function prodTable(edit){
   if(c.inst)cols.push(['qtd_instalada','Instalado','inst'],['_im','M² Inst.','inst'],['_is','M² Saldo','inst'],['_ip','% INST','inst']);
   const g=k=>cols.filter(x=>x[2]===k).length;
   const head=`<thead><tr><th class="g-b c" colspan="${g('b')}">DADOS BÁSICOS</th>${g('fem')?`<th class="g-fem c" colspan="${g('fem')}">LIBERAÇÃO (FEM)</th>`:''}${g('fab')?`<th class="g-fab c" colspan="${g('fab')}">FABRICAÇÃO</th>`:''}${g('inst')?`<th class="g-inst c" colspan="${g('inst')}">INSTALAÇÃO</th>`:''}${edit?'<th class="g-b c">AÇÕES</th>':''}</tr><tr>${cols.map(([,l,k])=>`<th class="${k==='b'?'':'g-'+k}">${l}</th>`).join('')}${edit?'<th>Ações</th>':''}</tr></thead>`;
-  const body=f.map(x=>{const t=num(x.quantidade),u=unit(x),a=areaT(x),v={...x,_area:a,_fs:Math.max(0,t-num(x.qtd_fem)),_fp:t?num(x.qtd_fem)/t*100:0,_bs:Math.max(0,t-num(x.qtd_fabricada)),_bp:t?num(x.qtd_fabricada)/t*100:0,_im:num(x.qtd_instalada)*u,_is:Math.max(0,a-num(x.qtd_instalada)*u),_ip:a?num(x.qtd_instalada)*u/a*100:0};
+  const body=f.map(x=>{const t=num(x.quantidade),u=unit(x),a=areaT(x),v={...x,_area:a,_fs:Math.max(0,t-clampStage(x,'qtd_fem')),_fp:stagePct(x,'qtd_fem'),_bs:Math.max(0,t-clampStage(x,'qtd_fabricada')),_bp:stagePct(x,'qtd_fabricada'),_im:clampStage(x,'qtd_instalada')*u,_is:Math.max(0,round2(a-clampStage(x,'qtd_instalada')*u)),_ip:a?clampStage(x,'qtd_instalada')*u/a*100:0};
     return `<tr>${cols.map(([k,,s])=>{const val=['referencia','tipologia','localizacao'].includes(k)?esc(v[k]):(k.endsWith('p')&&k[0]==='_'?fmt(v[k])+'%':fmt(v[k]));return `<td class="${s==='b'?'':s} ${['referencia','tipologia','localizacao'].includes(k)?'':'n'}">${val}</td>`}).join('')}${edit?`<td>${btns('itens_producao',x.id)}</td>`:''}</tr>`}).join('');
   const tq=xs.reduce((a,x)=>a+num(x.quantidade),0),ta=xs.reduce((a,x)=>a+areaT(x),0);
-  const st=(k)=>{const p=xs.reduce((a,x)=>a+Math.min(num(x.quantidade),num(x[k])),0),m=xs.reduce((a,x)=>a+Math.min(num(x.quantidade),num(x[k]))*(num(x.quantidade)?areaT(x)/num(x.quantidade):0),0);return[p,m]};
+  /* B3 — o cabeçalho soma as mesmas áreas calculadas das linhas (areaT sempre calculado, B1). */
+  const st=(k)=>{const p=xs.reduce((a,x)=>a+clampStage(x,k),0),m=round2(xs.reduce((a,x)=>a+clampStage(x,k)*(num(x.quantidade)?areaT(x)/num(x.quantidade):0),0));return[p,m]};
   const box=(cls,t,k,lbl)=>{const[p,m]=st(k);return `<div class="${cls}"><div class="t">${t}</div><div class="v">${fmt(p)} / ${fmt(tq)} peças</div><div class="s">${fmt(tq?p/tq*100:0)}% ${lbl}</div><div class="s"><b>${fmt(m)} / ${fmt(ta)} m² • ${fmt(ta?m/ta*100:0)}%</b></div></div>`};
   return `<div class="ss"><div><div class="t">Total de peças</div><div class="v">${fmt(tq)}</div><div class="s">${xs.length} linha(s)</div><div class="s"><b>${fmt(ta)} m² previstos</b></div></div>${box('fem','FEM • Liberação','qtd_fem','liberado')}${box('fab','Fabricação','qtd_fabricada','fabricado')}${box('inst','Instalação','qtd_instalada','instalado')}</div>
   <div class="card"><div class="tb"><input id="q" value="${esc(S.q)}" placeholder="Filtrar por ref, tipologia, localização...">${edit?`<button class="sec2" data-a="cols">⚙ Colunas</button><button class="sec2" data-a="paste">📋 Colar planilha</button><button class="ok" data-a="new" data-t="itens_producao">+ Adicionar item</button>`:''}<button class="sec2" onclick="printCurrent('Producao-e-Instalacao')">🖨 Imprimir / PDF</button></div><div class="tw"><table class="production-table">${head}<tbody>${body||`<tr><td class="empty" colspan="${cols.length+1}">Nenhum item de produção.</td></tr>`}</tbody></table></div></div>`;
@@ -663,7 +683,7 @@ function vLiberacao(){
   const q=(S.q||'').toLowerCase(),xs=items().filter(x=>!q||`${x.referencia} ${x.tipologia} ${x.localizacao}`.toLowerCase().includes(q));
   const cfg={fem:['qtd_fem','Liberada','g-fem','fem'],fab:['qtd_fabricada','Fabricada','g-fab','fab'],inst:['qtd_instalada','Instalada','g-inst','inst']}[S.sub],[k,lbl,hc,tc]=cfg;
   const head=['Referência','Tipologia','Localização','Qtd Total','Área Total'];
-  const body=xs.map(x=>{const t=num(x.quantidade),d=Math.min(t,num(x[k])),p=t?d/t*100:0,u=unit(x);
+  const body=xs.map(x=>{const t=num(x.quantidade),d=clampStage(x,k),p=t?d/t*100:0,u=unit(x);
     const common=`<td>${esc(x.referencia)}</td><td>${esc(x.tipologia)}</td><td>${esc(x.localizacao)}</td><td class="n">${fmt(t)}</td><td class="n">${fmt(areaT(x))} m²</td>`;
     const pr=`<td class="${tc}"><div class="prog"><i style="width:${Math.min(100,p)}%"></i></div><div class="c">${fmt(p)}%</div></td><td class="c ${tc}">${p>=100?'Concluído':p>0?'Parcial':'Pendente'}</td>`;
     if(S.sub==='inst'){const n=S.db.lancamentos_instalacao.filter(l=>l.item_id===x.id).length;return `<tr>${common}<td class="n ${tc}">${fmt(d)}</td><td class="n ${tc}">${fmt(d*u)} m²</td><td class="n ${tc}">${fmt(Math.max(0,areaT(x)-d*u))} m²</td>${pr}<td class="c ${tc}">${n} lanç.</td><td class="c ${tc}"><button class="mini" data-a="launch" data-id="${x.id}">➜ Lançamentos</button></td></tr>`;}
@@ -672,7 +692,7 @@ function vLiberacao(){
   const hh=`<thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}${hx.map(h=>`<th class="${hc}">${h}</th>`).join('')}</tr></thead>`;
   return `<div class="tabs">${tabs.map(([a,b])=>`<button class="${S.sub===a?'active':''}" data-a="sub" data-id="${a}">${b}</button>`).join('')}</div><div class="card"><div class="tb"><input id="q" value="${esc(S.q)}" placeholder="Filtrar..."><button class="sec2" onclick="printCurrent('Avanco-de-Liberacao')">🖨 Imprimir / PDF</button></div><div class="tw"><table>${hh}<tbody>${body||'<tr><td class="empty" colspan="12">Nenhum item.</td></tr>'}</tbody></table></div></div>`;
 }
-function medMoney3(v){return num(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:2})}
+function medMoney3(v){return round2(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:2,maximumFractionDigits:2})}
 const MED=()=>S.med??={id:'',q:''};
 function measurementRows(m){
   const xs=items(),allMeds=rows('medicoes'),prevIds=new Set(allMeds.filter(x=>num(x.numero)<num(m.numero)).map(x=>x.id));
@@ -731,7 +751,8 @@ function pasteMeasurement(medId){
   const m=S.db.medicoes.find(x=>x.id===medId);if(!m||m.encerrada)return alert('Esta medição não está aberta.');
   openModal('Colar medição do Excel',`<p class="muted">Copie do Excel e cole linhas em três colunas separadas por TAB: <b>Referência | M² medido | Valor opcional</b>. A referência precisa corresponder a um item de produção da obra.</p><textarea id="medPasteText" rows="12" style="width:100%;background:#071426;color:#eef6fc;border:1px solid var(--line);border-radius:8px;padding:10px" placeholder="J05 - QD01 LOTE 1&#9;349,44&#9;31111,111"></textarea>`,async()=>{
     const lines=$('#medPasteText').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(!lines.length)throw new Error('Cole pelo menos uma linha.');const xs=items(),records=[];let unmatched=[];
-    for(const line of lines){const cols=line.split('\t');if(cols.length<2)continue;if(/^(refer[eê]ncia|ref)\b/i.test(cols[0].trim())&&/(m²|m2|área|valor)/i.test(line))continue;const ref=cols[0].trim().toLowerCase(),it=xs.find(x=>String(x.referencia||'').trim().toLowerCase()===ref);if(!it){unmatched.push(cols[0]);continue}const a=Math.max(0,localeNum(cols[1])),v=cols.length>2?Math.max(0,localeNum(cols[2])):null,existing=S.db.medicao_itens.find(x=>x.medicao_id===medId&&x.item_id===it.id);records.push({...existing,id:existing?.id||uid(),medicao_id:medId,item_id:it.id,m2_medido:a,valor:v===null?a*measurementRows(m).rate:v});}
+    for(const line of lines){const cols=line.split('\t');if(cols.length<2)continue;if(/^(refer[eê]ncia|ref)\b/i.test(cols[0].trim())&&/(m²|m2|área|valor)/i.test(line))continue;const ref=cols[0].trim().toLowerCase(),it=xs.find(x=>String(x.referencia||'').trim().toLowerCase()===ref);if(!it){unmatched.push(cols[0]);continue}/* B2 — m² medido colado não pode passar da área total do item. */
+    const a=Math.max(0,Math.min(areaT(it),localeNum(cols[1]))),v=cols.length>2?Math.max(0,localeNum(cols[2])):null,existing=S.db.medicao_itens.find(x=>x.medicao_id===medId&&x.item_id===it.id);records.push({...existing,id:existing?.id||uid(),medicao_id:medId,item_id:it.id,m2_medido:a,valor:v===null?a*measurementRows(m).rate:v});}
     if(unmatched.length)throw new Error('Referências não localizadas: '+unmatched.slice(0,5).join(', ')+(unmatched.length>5?'…':''));if(!records.length)throw new Error('Não encontrei linhas com referência, m² e colunas separadas por TAB.');await saveManyUpsert('medicao_itens',records);alert(`${records.length} item(ns) importado(s) para a medição Nº ${m.numero}.`);
   });
 }
@@ -768,7 +789,7 @@ function vCustos(){
   const emps=[...new Set(S.db.lancamentos_cc.map(ccEmp))].sort(),meses=ccGrp(rs,x=>String(x.data_lancamento||'').slice(0,7)).filter(x=>x[0]!=='Sem informação').sort((a,b)=>a[0].localeCompare(b[0]));
   const tab=(k,l)=>`<button class="${c.sub===k?'active':''}" data-a="ccsub" data-id="${k}">${l}</button>`;
   const flt=`<div class="tb"><select data-ccf="o"><option value="">Todas as obras</option>${S.db.obras.map(o=>op(o.id,o.nome,c.o)).join('')}</select><select data-ccf="e"><option value="">Todas as empresas</option>${emps.map(e=>op(e,e,c.e)).join('')}</select>
-   <label>Mês <input type="month" data-ccf="m" value="${esc(c.m)}"></label><label>De <input type="date" data-ccf="d1" value="${esc(c.d1)}"></label><label>Até <input type="date" data-ccf="d2" value="${esc(c.d2)}"></label><button class="sec2" data-a="ccclear">Ver tudo</button></div>`;
+   <label>Mês <input type="month" data-ccf="m" value="${esc(c.m)}"></label><label>De <input type="date" data-ccf="d1" value="${esc(c.d1)}"></label><label>Até <input type="date" data-ccf="d2" value="${esc(c.d2)}"></label><button class="sec2" data-a="ccclear">Ver tudo</button>${c.o?'':'<span class="muted">Mostrando todas as obras — selecione uma obra no seletor principal para filtrar.</span>'}</div>`;
   const head=`<div class="card"><div class="tabs cc-subtabs">${tab('geral','Visão geral')}${tab('desp','Despesas')}${tab('prev','Previsto x Lançado')}${tab('categorias','Categorias')}</div>${flt}</div>`;
   if(c.sub==='categorias')return head+`<div class="card"><div class="tb"><div><h3 style="margin:0">Categorias e centros de custo</h3><p class="muted" style="margin:3px 0 0">Gerencie aqui os centros usados para classificar os lançamentos. Esta área saiu do rodapé e agora fica nesta subaba.</p></div><button class="ok" data-a="new" data-t="centros_custo">+ Nova categoria</button><button class="sec2" data-a="csv" data-t="centros_custo">Exportar CSV</button></div>${tbl(['Código','Categoria / Centro de custo','Ativo','Ações'],S.db.centros_custo.map(z=>`<tr><td>${esc(z.codigo)}</td><td>${esc(z.nome)}</td><td>${z.ativo?'Sim':'Não'}</td><td>${btns('centros_custo',z.id)}</td></tr>`).join(''))}</div><div class="card"><h3 style="margin-top:0">Categorias usadas nos lançamentos</h3><p class="muted">Estas descrições são preenchidas nos lançamentos de despesas; a lista abaixo ajuda a identificar nomes já utilizados e valores vinculados.</p>${tbl(['Categoria textual','Lançamentos','Total lançado'],ccGrp(rs,x=>x.categoria||'Sem categoria').map(([cat,v])=>{const n=rs.filter(x=>(x.categoria||'Sem categoria')===cat).length;return `<tr><td>${esc(cat)}</td><td>${fmt(n)}</td><td class="n">${money(v)}</td></tr>`}).join(''))}</div>`;
   if(c.sub==='desp')return head+`<div class="card"><div class="tb"><button class="ok" data-a="new" data-t="lancamentos_cc">+ Novo lançamento</button><button class="sec2" data-a="csv" data-t="lancamentos_cc">Exportar CSV</button></div>${tbl(['Data','Obra','Colaborador','Centro de custo','Empresa','Descrição','Valor','Ações'],rs.sort((a,b)=>String(b.data_lancamento).localeCompare(String(a.data_lancamento))).map(x=>`<tr><td>${esc(x.data_lancamento||'')}</td><td>${esc(ob(x.obra_id)?.nome||'')}</td><td>${esc(nm('colaboradores',x.colaborador_id))}</td><td>${esc(nm('centros_custo',x.centro_custo_id))}</td><td>${esc(ccEmp(x))}</td><td>${esc(x.descricao)}</td><td class="n">${money(x.valor)}</td><td>${btns('lancamentos_cc',x.id)}</td></tr>`).join(''))}</div>`;
@@ -793,9 +814,10 @@ function agFields(){return[{k:'titulo',l:'Título'},{k:'tipo',l:'Tipo',t:'select
 function agPre(o){if(localStorage.getItem('ado_ag_google')==='1'&&o.titulo&&!S.db.agenda_eventos.some(r=>r.id===o.id))window.open(gcalUrl(o),'_blank');o.hora_inicio=o.hora_inicio||null;o.hora_fim=o.hora_fim||null;o.data_fim=o.data_fim||o.data_inicio;o.origem??='manual';o.status||='Pendente';}
 function agRows(){const a=AG(),q=a.q.toLowerCase();return S.db.agenda_eventos.filter(x=>(!a.o||x.obra_id===a.o)&&(!a.t||x.tipo===a.t)&&(!a.s||x.status===a.s)&&(!q||[x.titulo,x.responsavel,x.local,x.observacoes].join(' ').toLowerCase().includes(q))).sort((p,r)=>(agIni(p)+hh(p.hora_inicio)).localeCompare(agIni(r)+hh(r.hora_inicio)));}
 function vAgenda(){
-  const a=AG(),hoje=today(),all=S.db.agenda_eventos,pend=x=>x.status!=='Concluído'&&x.status!=='Cancelado',iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),dia=n=>iso(new Date(Date.now()+n*864e5)),amanha=dia(1),sete=dia(7);
+  /* B5 — os contadores usam o mesmo conjunto filtrado da lista/Kanban (agRows), não todas as obras. */
+  const a=AG(),hoje=today(),all=agRows(),pend=x=>x.status!=='Concluído'&&x.status!=='Cancelado',iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),dia=n=>iso(new Date(Date.now()+n*864e5)),amanha=dia(1),sete=dia(7);
   const nOn=x=>all.filter(e=>agIni(e)<=x&&agFim(e)>=x).length,op=(v,l,c)=>`<option value="${esc(v)}" ${c===v?'selected':''}>${esc(l)}</option>`,ob=id=>S.db.obras.find(o=>o.id===id)?.nome||'';
-  const k=`<div class="grid">${kpi('Hoje',nOn(hoje))}${kpi('Amanhã',nOn(amanha))}${kpi('Próximos 7 dias (pendentes)',all.filter(x=>pend(x)&&agIni(x)>hoje&&agIni(x)<=sete).length)}${kpi('Atrasados',all.filter(x=>pend(x)&&agFim(x)<hoje).length)}${kpi('Total na agenda',all.length)}</div>`;
+  const k=`<div class="grid">${kpi('Hoje',nOn(hoje))}${kpi('Amanhã',nOn(amanha))}${kpi('Próximos 7 dias (pendentes)',all.filter(x=>pend(x)&&agIni(x)>hoje&&agIni(x)<=sete).length)}${kpi('Atrasados',all.filter(x=>pend(x)&&agFim(x)<hoje).length)}${kpi('Total na agenda (filtro atual)',all.length)}</div>`;
   const tabs=`<div class="tabs">${[['cal','Calendário'],['lista','Lista'],['kanban','Kanban']].map(([v,l])=>`<button class="${a.vis===v?'active':''}" data-a="agvis" data-id="${v}">${l}</button>`).join('')}</div>`;
   const flt=`<div class="tb"><button class="ok" data-a="new" data-t="agenda_eventos">+ Novo compromisso</button><button class="sec2" data-a="csv" data-t="agenda_eventos">Exportar CSV</button><button class="sec2" data-a="googleCalendarExport">Exportar para Google Calendar (.ics)</button><button class="sec2" data-a="googleCalendarHelp">Como usar o Google Agenda</button><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-agg ${localStorage.getItem('ado_ag_google')==='1'?'checked':''} style="width:auto"> Abrir no Google Agenda ao salvar</label>
    <select data-agf="o"><option value="">Todas as obras</option>${S.db.obras.map(o=>op(o.id,o.nome,a.o)).join('')}</select><select data-agf="t"><option value="">Todos os tipos</option>${AG_T.map(t=>op(t,t,a.t)).join('')}</select>
@@ -817,7 +839,7 @@ function vAgenda(){
 /* ---------- Pagamento de Produção ---------- */
 const PG=()=>S.pg??={sub:'lanc',mes:S.db.pagamentos_producao.map(x=>String(x.data||'').slice(0,7)).filter(Boolean).sort().pop()||today().slice(0,7),c:'',m:'',o:''};
 const nmC=id=>S.db.colaboradores.find(c=>c.id===id)?.nome||'—',arr=v=>Array.isArray(v)?v:[];
-const pgVal=x=>({p:num(x.instalacao_m2)*num(x.taxa_prof),a:num(x.instalacao_m2)*num(x.taxa_ajud)});
+const pgVal=x=>({p:round2(num(x.instalacao_m2)*num(x.taxa_prof)),a:round2(num(x.instalacao_m2)*num(x.taxa_ajud))});
 function pgRows(){const p=PG();return S.db.pagamentos_producao.filter(x=>String(x.data||'').slice(0,7)===p.mes&&(!p.o||x.obra_id===p.o)&&(!p.m||x.material===p.m)&&(!p.c||arr(x.profissionais).includes(p.c)||arr(x.ajudantes).includes(p.c))).sort((a,b)=>String(a.data).localeCompare(b.data));}
 function pgSum(){const by={};const add=(id,k,v)=>{(by[id]??={p:0,a:0})[k]+=v};
   pgRows().filter(x=>!x.oculto).forEach(x=>{const v=pgVal(x),ps=arr(x.profissionais),as=arr(x.ajudantes);ps.forEach(id=>add(id,'p',v.p/ps.length));as.forEach(id=>add(id,'a',v.a/as.length));});
@@ -840,8 +862,10 @@ async function pgSync(o){
   let cc=S.db.centros_custo.find(c=>c.nome==='Pagamento produção');
   if(!cc){cc={id:uid(),codigo:'CC-PP',nome:'Pagamento produção',ativo:true};await save('centros_custo',cc);}
   const v=pgVal(o);
-  for(const[ids,tot,fn]of[[arr(o.profissionais),v.p,'Profissional'],[arr(o.ajudantes),v.a,'Ajudante']])
-    for(const id of ids)await save('lancamentos_cc',{id:uid(),obra_id:o.obra_id,colaborador_id:id,centro_custo_id:cc.id,data_lancamento:o.data,competencia:'',categoria:'Pagamento produção',fornecedor:'',descricao:(o.material||'Instalação')+' — '+fn+' — '+nmC(id),documento:pre+id+':'+fn[0],quantidade:1,valor:+(tot/ids.length).toFixed(2),status:'Lançado',observacoes:''});
+  /* B8 — distribui o resto dos centavos para o primeiro colaborador, em vez de arredondar cada divisão isoladamente (a soma passa a fechar com o total). */
+  for(const[ids,tot,fn]of[[arr(o.profissionais),v.p,'Profissional'],[arr(o.ajudantes),v.a,'Ajudante']]){
+    if(!ids.length)continue;const base=round2(tot/ids.length);let resto=round2(tot-base*ids.length);
+    for(let i=0;i<ids.length;i++){const id=ids[i],valor=round2(base+(i===0?resto:0));await save('lancamentos_cc',{id:uid(),obra_id:o.obra_id,colaborador_id:id,centro_custo_id:cc.id,data_lancamento:o.data,competencia:'',categoria:'Pagamento produção',fornecedor:'',descricao:(o.material||'Instalação')+' — '+fn+' — '+nmC(id),documento:pre+id+':'+fn[0],quantidade:1,valor,status:'Lançado',observacoes:''});}}
 }
 async function pgSetPago(id,v){const p=PG(),cur=S.db.pagamentos_pagos.find(x=>x.colaborador_id===id&&x.mes===p.mes),o=cur?{...cur}:{id:uid(),colaborador_id:id,mes:p.mes};o.valor_pago=num(String(v).replace(',','.'));try{await save('pagamentos_pagos',o);render()}catch(e){alert('Falha: '+e.message)}}
 function vPagamento(){
@@ -885,7 +909,7 @@ function evoChart(R,tot,mx,area){
 }
 function vGraficos(){
   const m=metrics(),xs=items(),L=launches();
-  const chart=(t,k,c)=>`<div class="card"><h3 style="margin:0 0 8px">${t}</h3><div class="bars">${xs.map(x=>{const p=num(x.quantidade)?Math.min(100,num(x[k])/num(x.quantidade)*100):0;return `<div class="bi" title="${esc(x.referencia)}"><div class="bp">${fmt(p)}%</div><div class="bt"><i style="height:${Math.max(2,p)}%;background:${c}"></i></div><div class="bl">${esc(x.referencia)}</div></div>`}).join('')||'<div class="empty">Nenhum item.</div>'}</div></div>`;
+  const chart=(t,k,c)=>`<div class="card"><h3 style="margin:0 0 8px">${t}</h3><div class="bars">${xs.map(x=>{const p=stagePct(x,k);return `<div class="bi" title="${esc(x.referencia)}"><div class="bp">${fmt(p)}%</div><div class="bt"><i style="height:${Math.max(2,p)}%;background:${c}"></i></div><div class="bl">${esc(x.referencia)}</div></div>`}).join('')||'<div class="empty">Nenhum item.</div>'}</div></div>`;
   const map=new Map();L.forEach(l=>{const[o,lb]=per(l.data,S.period),r=map.get(o)||{o,lb,q:0,m2:0};r.q+=num(l.qtd);r.m2+=l.m2;map.set(o,r)});
   const R=[...map.values()].sort((a,b)=>a.o-b.o),tot=R.reduce((a,r)=>a+r.m2,0),mx=Math.max(1,...R.map(r=>r.m2));let acc=0;
   return `<div class="grid">${kpi('Liberação FEM',fmt(m.fem)+'%')}${kpi('Fabricação',fmt(m.fab)+'%')}${kpi('Instalação',fmt(m.inst)+'%')}${kpi('Instalação lançada',fmt(L.reduce((a,l)=>a+num(l.qtd),0))+' peças • '+fmt(L.reduce((a,l)=>a+l.m2,0))+' m²')}</div>
@@ -1060,13 +1084,13 @@ function vPlanoMestre(){
     const y1=idx.get(p.id)*PMX_RH+PMX_RH/2,y2=i*PMX_RH+PMX_RH/2,x1=X(p.data_fim)+(p.tipo==='marco'?ppd/2+7:ppd),x2=X(t.data_inicio)+(t.tipo==='marco'?ppd/2-7:0),c=critical.has(t.id)&&critical.has(p.id)?' crit':'';
     const d=x1+10<=x2?`M${x1},${y1}H${x1+8}V${y2}H${x2-2}`:`M${x1},${y1}H${x1+8}V${y1+(y2>y1?1:-1)*PMX_RH/2}H${x2-8}V${y2}H${x2-2}`;return `<path class="${c}" d="${d}" marker-end="url(#pmxArw)"/>`}).join('');
   const st=(l,v,x='')=>`<div class="st"><span>${l}</span><b>${v}</b>${x}</div>`;
-  const stats=`<div class="pmx-stats">${st('Itens na EAP',fmt(all.length))}${st('Tarefas / marcos',fmt(flat.length))}${st('Concluídas',fmt(done))}${st('Atrasadas',`<span class="${late?'over':''}">${fmt(late)}</span>`)}${st('Avanço médio',fmt(avg)+'%',`<span class="pmx-pbar" style="width:70px"><i style="width:${avg}%"></i></span>`)}${st('Caminho crítico',critical.size+' itens')}</div>`;
+  const stats=`<div class="pmx-stats">${st('Itens na EAP',fmt(all.length))}${st('Tarefas / marcos',fmt(flat.length))}${st('Concluídas',fmt(done))}${st('Atrasadas',`<span class="${late?'over':''}">${fmt(late)}</span>`)}${st('Avanço médio das tarefas (EAP)',fmt(avg)+'%',`<span class="pmx-pbar" style="width:70px"><i style="width:${avg}%"></i></span>`)}${st('Caminho crítico',critical.size+' itens')}</div>`;
   const tb=`<div class="pmx-tb" role="toolbar" aria-label="Ferramentas do cronograma"><div class="grp"><button class="ok" data-a="pmNew">+ Novo item</button><input id="pmSearch" type="search" placeholder="Buscar WBS, tarefa ou responsável" value="${esc(S.pmQ||'')}" aria-label="Buscar"><select id="pmFilter" aria-label="Filtrar por status">${['Todos','Planejada','Em andamento','Concluída','Atrasada','Marco'].map(v=>`<option ${v===f?'selected':''}>${v}</option>`).join('')}</select></div>
    <div class="grp"><button class="sec2" data-a="pmExpandAll">Expandir tudo</button><button class="sec2" data-a="pmCollapseAll">Recolher tudo</button><button class="sec2" data-a="pmDetails" aria-pressed="${det}">${det?'Ocultar detalhes':'Mostrar detalhes'}</button></div>
    <div class="grp"><div class="pmx-seg" role="group" aria-label="Escala do cronograma">${Object.entries(PMX_SCN).map(([k,l])=>`<button data-a="pmScaleSet" data-id="${k}" aria-pressed="${k===sc}">${l}</button>`).join('')}</div><button class="sec2" data-a="pmToday">Hoje</button></div>
    <div class="grp"><button class="sec2" data-a="pmExport">Exportar CSV</button><button class="sec2" data-a="pmPrintTasks">Imprimir demandas</button><button class="sec2" data-a="pmPrintGantt">Imprimir Gantt</button></div></div>`;
   const lg=[['plan','Planejada'],['run','Em andamento'],['done','Concluída'],['late','Atrasada'],['ms','Marco']].map(([k,l])=>`<span><i class="pmx-dot ${k}"></i>${l}</span>`).join('');
-  return `<div class="pmx">${stats}${tb}<div class="pmx-scroll" id="pmxScroll"><div class="pmx-grid${det?' det':''}" style="width:calc(var(--lw) + ${W}px)">
+  return `<div class="pmx">${stats}<p class="muted" style="margin:0 0 8px">Avanço médio das tarefas (EAP) — média simples, não ponderada por peças. O avanço físico por peças/m² está em Produção e Instalação e no Painel de Indicadores.</p>${tb}<div class="pmx-scroll" id="pmxScroll"><div class="pmx-grid${det?' det':''}" style="width:calc(var(--lw) + ${W}px)">
    <div class="pmx-head"><div class="pmx-l pmx-hl"><span>WBS</span><span>Atividade</span><span class="c-ini">Início</span><span class="c-dur">Dur.</span><span>Avanço</span><span class="c-det">Responsável</span><span class="c-det">Status</span><span class="c-det">Custo prev. / real</span></div><div class="pmx-axis" style="width:${W}px"><div class="t1">${t1}</div><div class="t2">${t2}</div>${todayX!=null?`<i class="tl" style="left:${todayX}px">Hoje</i>`:''}</div></div>
    <div class="pmx-body"><div class="pmx-lines" style="width:${W}px;${grid}">${vl}</div>${todayX!=null?`<i class="pmx-today" style="left:calc(var(--lw) + ${todayX}px)"></i>`:''}<svg class="pmx-dep" width="${W}" height="${H}"><defs><marker id="pmxArw" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L6,3L0,6z" fill="#7f8a9a"/></marker></defs>${dep}</svg>${rowHtml}</div></div></div>
    <div class="pmx-legend">${lg}<span><i class="pmx-dot crit"></i>Caminho crítico</span><span><i class="pmx-dot base"></i>Linha de base</span><span class="pmx-hint">Arraste uma linha para reordenar entre itens da mesma fase.</span></div></div>`;
@@ -1281,8 +1305,10 @@ function render(){
   document.querySelectorAll('[data-med-notes]').forEach(e=>e.onchange=async()=>{const m=S.db.medicoes.find(x=>x.id===MED().id);if(m){m.consideracoes=e.value;try{await saveMedicao(m)}catch(err){alert('Não foi possível salvar as considerações: '+err.message)}}});
   document.querySelectorAll('[data-med-search]').forEach(e=>e.oninput=ev=>{MED().q=ev.target.value;const pos=e.selectionStart;render();const n=$('[data-med-search]');if(n){n.focus();n.setSelectionRange(pos,pos)}});
 }
-$('#obraSel').onchange=e=>{S.obra=e.target.value;localStorage.setItem('ado_obra',S.obra);render()};
-window.onhashchange=()=>{const tab=decodeURIComponent(location.hash.slice(1))||'dashboard';A.tab(tab).catch(err=>{history.replaceState(null,'','#'+S.tab);alert(err.message);});};
+/* B6 — trocar a obra no seletor principal sincroniza os filtros de Custos, Pagamento e Agenda para essa obra. */
+$('#obraSel').onchange=e=>{S.obra=e.target.value;localStorage.setItem('ado_obra',S.obra);try{CC().o=S.obra;}catch{}try{PG().o=S.obra;}catch{}try{AG().o=S.obra;}catch{}render()};
+/* B10 — hash desconhecido volta ao Painel Geral com aviso, sem deslogar. Rotas de caminho (/clientes etc.) não existem: o painel usa hash. */
+window.onhashchange=()=>{const tab=decodeURIComponent(location.hash.slice(1))||'dashboard';if(!VIEWS[tab]){history.replaceState(null,'','#dashboard');S.tab='dashboard';render();return;}A.tab(tab).catch(err=>{history.replaceState(null,'','#'+S.tab);alert(err.message);});};
 
 /* ---------- Impressão isolada + arraste do cronograma ---------- */
 let pmDragId=null,pmPrintCleanup=null;
@@ -1398,7 +1424,10 @@ const A={
  cols:()=>{const c=S.cols;openModal('Colunas visíveis',`<div class="fg">${[['dim','Largura/Altura'],['fem','Módulo FEM'],['fab','Módulo Fabricação'],['inst','Módulo Instalação']].map(([k,l])=>`<label style="font-size:13px;color:var(--txt)"><input type="checkbox" id="c_${k}" ${c[k]?'checked':''} style="width:auto"> ${l}</label>`).join('')}</div>`,async()=>{['dim','fem','fab','inst'].forEach(k=>S.cols[k]=$('#c_'+k).checked)})},
  paste:()=>openModal('Colar planilha (Excel)',`<p class="muted">Colunas (separadas por TAB): Ref, Tipologia, Localização, Qtd, Largura (m), Altura (m)</p><textarea id="pt" rows="12" style="width:100%"></textarea>`,async()=>{
    const n=s=>num(String(s??'').replace(/\./g,'').replace(',','.'));const rs=[];
-   $('#pt').value.split(/\r?\n/).forEach(l=>{const c=l.split('\t');if(c.length<6||!c[0].trim())return;const q=n(c[3])||1,w=n(c[4]),h=n(c[5]);rs.push({id:uid(),obra_id:S.obra,referencia:c[0].trim(),tipologia:c[1].trim(),localizacao:c[2].trim(),quantidade:q,largura_m:w,altura_m:h,area_unitaria_m2:w*h,area_total_m2:w*h*q,qtd_fem:0,qtd_fabricada:0,qtd_instalada:0})});
+    /* B2 — cada linha colada é validada como um item (quantidade, largura e altura > 0); linha inválida é rejeitada com a referência, em vez de entrar silenciosamente. */
+    const invalid=[];
+    $('#pt').value.split(/\r?\n/).forEach(l=>{const c=l.split('\t');if(c.length<6||!c[0].trim())return;const q=n(c[3])||1,w=n(c[4]),h=n(c[5]);const row={id:uid(),obra_id:S.obra,referencia:c[0].trim(),tipologia:c[1].trim(),localizacao:c[2].trim(),quantidade:q,largura_m:w,altura_m:h,area_unitaria_m2:round2(w*h),area_total_m2:round2(w*h*q),qtd_fem:0,qtd_fabricada:0,qtd_instalada:0};try{validateItem(row);rs.push(row);}catch(e){invalid.push(row.referencia+': '+e.message);}});
+    if(invalid.length)throw new Error('Linhas rejeitadas na importação: '+invalid.join(' | '));
    if(!rs.length)throw new Error('Nenhuma linha válida (mín. 6 colunas).');await saveMany('itens_producao',rs)}),
  stage:(id,b)=>{const it=S.db.itens_producao.find(x=>x.id===id),k=b.dataset.k;openModal('Atualizar quantidade',`<div class="fg">${fld({k:'v',l:`Quantidade concluída (máx. ${fmt(it.quantidade)})`,t:'number'},it[k])}</div>`,async()=>{it[k]=Math.max(0,Math.min(num(it.quantidade),num($('#f_v').value)));await save('itens_producao',it)})},
  launch:id=>launchModal(id),ladd:()=>A._ladd(),lrem:id=>A._lrem(id),lsave:()=>A._lsave(),lclose:()=>closeModal(),
