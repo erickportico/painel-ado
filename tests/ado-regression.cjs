@@ -67,6 +67,44 @@ ok('B6 aviso Mostrando todas as obras',()=>assert.ok(html.includes('Mostrando to
 ok('B7 .tabs flex-wrap + overflow-x',()=>assert.ok(html.includes('.tabs{display:flex;flex-wrap:wrap') && html.includes('overflow-x:auto')));
 ok('B10 hash desconhecido volta a #dashboard sem deslogar',()=>assert.ok(html.includes("if(!VIEWS[tab]){history.replaceState(null,'','#dashboard')")));
 ok('B11 loadAll em paralelo com Promise.all + timeout 30s + progresso',()=>assert.ok(html.includes('Promise.all(tables.map(loadOne))') && html.includes('30000') && html.includes('Carregando tabelas ')));
+// --- Follow-up 2026-12-05: tabela Obras a 768 px (B7) — coluna Ações fixa, sem depender só da rolagem
+ok('Obras vConfig usa tbl com classe obras-table',()=>assert.ok(html.includes("'obras-table'") && html.includes("tbl(['Código','Nome','Cliente','Status','Ações']")));
+ok('Obras .tw.obras-table com coluna Ações sticky à direita',()=>assert.ok(html.includes('.tw.obras-table th:last-child,.tw.obras-table td:last-child{position:sticky;right:0')));
+ok('Obras Nome/Cliente quebram linha em telas estreitas',()=>assert.ok(html.includes('.tw.obras-table td:nth-child(2),.tw.obras-table td:nth-child(3){white-space:normal')));
+ok('Obras .tw com overscroll-behavior-x e foco por teclado',()=>assert.ok(html.includes('overscroll-behavior-x:contain') && html.includes('tabindex="0" role="region" aria-label="Tabela com rolagem horizontal"')));
+ok('Obras pagina sem rolagem horizontal propria a <=900px (overflow-x:clip)',()=>assert.ok(html.includes('overflow-y:auto;overflow-x:clip')));
+
+// --- Follow-up 2026-12-05: progresso de login visível (B11)
+ok('B11 setAuthProgress existe com linha propria + barra',()=>assert.ok(html.includes('function setAuthProgress(done,total,label)') && html.includes("document.getElementById('authProgress')") && html.includes("document.getElementById('authProgressBar')")));
+ok('B11 loadAll usa total = tables.length (não T.length)',()=>assert.ok(html.includes('setAuthProgress(0,tables.length)') && html.includes('setAuthProgress(done,tables.length)')));
+ok('B11 loadAll força pintura por incremento e duração mínima ~1,2 s',()=>assert.ok(html.includes('await paintFrame()') && html.includes('elapsed<1200')));
+const accessJs=fs.readFileSync(require('node:path').join(__dirname,'..','ado-access.js'),'utf8');
+const accessCss=fs.readFileSync(require('node:path').join(__dirname,'..','ado-access.css'),'utf8');
+ok('B11 login tem elemento authProgress + Verificando acesso…',()=>assert.ok(accessJs.includes('id="authProgressWrap"') && accessJs.includes('id="authProgress"') && accessJs.includes('id="authProgressBar"') && accessJs.includes("Verificando acesso…")));
+ok('B11 CSS .auth-progress + barra',()=>assert.ok(accessCss.includes('.auth-progress{') && accessCss.includes('.auth-progress-bar i{')));
+// Teste funcional de setAuthProgress com DOM mínimo (extraído do próprio painel_ado.html)
+ok('B11 setAuthProgress atualiza botão, texto, barra e visibilidade',()=>{
+  const fn=html.match(/function setAuthProgress\(done,total,label\)\{[\s\S]*?\n\}/);
+  assert.ok(fn,'setAuthProgress não encontrado');
+  const els={};const mk=()=>({textContent:'',style:{},classList:{_s:new Set(),toggle(c,f){f?this._s.add(c):this._s.delete(c);},contains(c){return this._s.has(c);}}});
+  const sandbox={document:{getElementById:id=>els[id]||(els[id]=mk())},console};
+  vm.createContext(sandbox);
+  vm.runInContext(fn[0]+'\nsetAuthProgress(7,14);',sandbox);
+  assert.equal(els.authSubmit.textContent,'Carregando tabelas 7/14…');
+  assert.equal(els.authProgress.textContent,'Carregando tabelas 7/14…');
+  assert.equal(els.authProgressBar.style.width,'50%');
+  assert.ok(els.authProgressWrap.classList.contains('on'));
+  vm.runInContext("setAuthProgress(0,0,'');",sandbox);
+  assert.equal(els.authProgress.textContent,'');
+  assert.ok(!els.authProgressWrap.classList.contains('on'));
+});
+
+// --- Follow-up 2026-12-05: investigação dos três totais iguais (1.687,36 m² / 277 peças)
+// Recheck do painel em 17:45 confirmou os valores reais (FEM 374/1.863,49, FAB 358/1.632,76, INST 79/201,15) e que o relato anterior foi leitura equivocada. No código não há causa: cada total é calculado separadamente, por chave.
+ok('Investigação: prodTable st(k) calcula por chave, sem acumulador compartilhado',()=>assert.ok(html.includes("const st=(k)=>{const p=xs.reduce((a,x)=>a+clampStage(x,k),0)")));
+ok('Investigação: metrics() calcula fem/fab/inst por chave separada',()=>assert.ok(html.includes("s=k=>xs.reduce((a,x)=>a+clampStage(x,k),0)") && html.includes("fem:s('qtd_fem')") && html.includes("fab:s('qtd_fabricada')") && html.includes("inst:s('qtd_instalada')")));
+ok('Investigação: ado-indicators calcula released/fabricated/installed separadamente',()=>assert.ok(ind.includes("const installed=stage('qtd_instalada'),fabricated=stage('qtd_fabricada'),released=stage('qtd_fem')")));
+
 const vc=JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'..','vercel.json'),'utf8'));
 ok('B10 vercel.json tem rewrite /(.*) -> painel_ado.html',()=>assert.ok(vc.rewrites.some(r=>r.source==='/(.*)'&&r.destination==='/painel_ado.html')));
 console.log(`\n${pass} verificacoes PASS`);
