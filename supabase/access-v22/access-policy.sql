@@ -48,6 +48,8 @@ select case p_table
  when 'medicao_itens' then case when p_write then array['medicoes'] else array['medicoes','dashboard','graficos'] end
  when 'pagamentos_producao' then case when p_write then array['pagamento'] else array['pagamento','custos','graficos'] end
  when 'pagamentos_pagos' then case when p_write then array['pagamento'] else array['pagamento','graficos'] end
+ when 'taxas_pagamento' then case when p_write then array['pagamento'] else array['pagamento','colaboradores','graficos'] end
+ when 'pagamentos_historico' then case when p_write then array['pagamento'] else array['pagamento','custos','graficos'] end
  when 'agenda_eventos' then array['agenda']
  when 'diario_obra' then array['diarioObra']
  when 'eap_tarefas' then array['planoMestre']
@@ -112,7 +114,7 @@ revoke all on function public.handle_new_user() from public,anon,authenticated;
 
 -- Políticas restritivas fecham as políticas permissivas antigas sem removê-las.
 do $$ declare t text; begin
- foreach t in array array['obras','clientes','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas','diario_obra'] loop
+ foreach t in array array['obras','clientes','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','taxas_pagamento','pagamentos_historico','agenda_eventos','custos_previsto','eap_tarefas','diario_obra'] loop
   if to_regclass('public.'||t) is null then raise exception 'Tabela necessária ausente: %',t; end if;
   execute format('alter table public.%I enable row level security',t);
   -- RLS não protege TRUNCATE e ele nunca faz parte do acesso do cliente.
@@ -198,7 +200,7 @@ declare affected integer; expected integer; v_current_role text; dependent recor
  perform pg_advisory_xact_lock(228822);
  v_current_role:=ado_private.role_for(p_actor);
  if v_current_role is distinct from 'administrador' and (v_current_role is distinct from 'usuario' or p_password_verified is distinct from true) then raise exception 'Confirme a senha da sua conta para excluir';end if;
- if p_table is null or p_table<>all(array['obras','clientes','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas','diario_obra']) then raise exception 'Tabela não permitida';end if;
+ if p_table is null or p_table<>all(array['obras','clientes','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','taxas_pagamento','pagamentos_historico','agenda_eventos','custos_previsto','eap_tarefas','diario_obra']) then raise exception 'Tabela não permitida';end if;
  if not ado_private.allowed(p_table,true,p_actor) then raise exception 'Sem permissão para excluir';end if;
  if cardinality(p_ids) is null or cardinality(p_ids)<1 or cardinality(p_ids)>500 or array_position(p_ids,null) is not null then raise exception 'Selecione entre 1 e 500 registros';end if;
  -- Uma chave estrangeira pode excluir/alterar dados de outras abas sem passar pelo RLS.
