@@ -17,9 +17,9 @@ const DATA = path.resolve(process.env.ADO_DATA_DIR || path.join(ROOT, ".data"));
 
 /*
  * ADO — Núcleo consolidado
- * Somente as 11 tabelas que já existem no Supabase atual.
- * As tabelas de módulos futuros serão adicionadas quando os módulos
- * forem implementados, evitando dependências prematuras.
+ * Tabelas do painel. taxas_pagamento e pagamentos_historico (v2.4.0)
+ * entram aqui com a migração 002 aplicada; no painel elas são OPT e a
+ * ausência é tolerada até a migração (lição da v2.3.0).
  */
 const TABLES = [
   "obras",
@@ -32,7 +32,9 @@ const TABLES = [
   "centros_custo",
   "lancamentos_cc",
   "anexos",
-  "app_settings"
+  "app_settings",
+  "taxas_pagamento",
+  "pagamentos_historico"
 ];
 
 const app = express();

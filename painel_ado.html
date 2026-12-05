@@ -532,7 +532,7 @@ td{border-color:rgba(119,158,187,.18)}
     <button class="drawer-btn" id="btnConfig" data-a="tab" data-id="config" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></svg><span>Configurações</span></button>
   </nav>
   <div class="drawer-bottom">
-    <div class="version">Versão 2.3.0 • Painel de Indicadores</div>
+    <div class="version">Versão 2.4.0 • Painel de Indicadores</div>
     <div class="status-box"><div class="status-row"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg><span id="tSb">Verificando...</span><b id="dSb"></b></div></div>
   </div>
 </aside>
@@ -617,8 +617,95 @@ const obraPre=o=>{
   if(criando&&!o.cliente_id)throw new Error('Selecione um cliente para a obra.');
 };
 /* ===== fim Clientes v2.3.0 ===== */
+/* ===== Custos/Pagamento v2.4.0 — helpers ===== */
+/* v240-helpers-start */
+/* M1 — um lançamento tem um único centro de custo. A categoria em texto livre
+   deixou de ser chave de agrupamento; é só um campo histórico. Lançamentos sem
+   centro de custo caem em "Sem centro de custo". */
+const ccCategoriaDe=(x,centros)=>((centros||[]).find(c=>c.id===x.centro_custo_id)?.nome||'Sem centro de custo');
+const ccCategoria=x=>ccCategoriaDe(x,S.db.centros_custo||[]);
+/* M2 — status: Vencido é calculado (data_vencimento passada), nunca gravado. */
+const ccStatusDe=(x,hoje)=>x.status==='Pago'?'Pago':(x.data_vencimento&&String(x.data_vencimento)<hoje?'Vencido':(x.status||'Lançado'));
+const ccStatus=x=>ccStatusDe(x,today());
+/* M7 (D3) / D8 — lançamento gerado pelo Pagamento de Produção, ou seja, que só
+   pode ser alterado/excluído no Pagamento (o Centro de Custos é sincronizado). */
+const custoGerado=x=>String(x?.documento||'').startsWith('PGPROD:')||x?.origem==='pagamento_producao';
+/* M9/M10 — divisão de um total entre pessoas, proporcional ao peso (padrão 1).
+   O resto dos centavos vai para o maior peso (desempate: primeiro da lista),
+   para a soma das partes fechar com o total. A mesma função é usada no resumo
+   (pgSum) e no Centro de Custos (pgSync), para os dois fecharem. */
+const splitPgPesos=(tot,ids,pesos)=>{
+  tot=round2(tot);const list=arr(ids);if(!list.length)return [];
+  let w=list.map(id=>{const p=pesos?num(pesos[id]):1;return isFinite(p)&&p>0?p:0});
+  if(!w.some(v=>v>0))w=list.map(()=>1);
+  const soma=w.reduce((a,b)=>a+b,0),exato=w.map(v=>tot*v/soma),base=exato.map(v=>round2(v));
+  let resto=round2(tot-base.reduce((a,b)=>a+b,0)),idx=0;
+  for(let i=1;i<w.length;i++)if(w[i]>w[idx])idx=i;
+  const out=base.slice();
+  while(Math.abs(resto)>=0.005){const passo=resto>0?0.01:-0.01;out[idx]=round2(out[idx]+passo);resto=round2(resto-passo);}
+  return out;
+};
+const splitPg=(tot,ids)=>splitPgPesos(tot,ids,null);
+/* M9 — taxa efetiva: a mais específica vence (obra+tipologia > obra > tipologia
+   > genérica); sem taxa vigente, retorna null e o painel usa o padrão 6/4. */
+const taxaEfetivaDe=(lista,colabId,kind,obraId,tipologia,data)=>{
+  const rows=(lista||[]).filter(t=>t.colaborador_id===colabId&&t.ativo!==false&&(!t.obra_id||t.obra_id===obraId)&&(!t.tipologia||t.tipologia===tipologia)&&(!t.vigencia_inicio||String(t.vigencia_inicio)<=data)&&(!t.vigencia_fim||String(t.vigencia_fim)>=data));
+  if(!rows.length)return null;
+  const score=t=>(t.obra_id?2:0)+(t.tipologia?1:0);
+  rows.sort((a,b)=>score(b)-score(a)||String(b.vigencia_inicio||'').localeCompare(String(a.vigencia_inicio||'')));
+  const t=rows[0];return num(kind==='ajud'?t.taxa_ajud:t.taxa_prof);
+};
+const taxaEfetiva=(colabId,kind,obraId,tipologia,data)=>taxaEfetivaDe(S.db.taxas_pagamento||[],colabId,kind,obraId,tipologia,data);
+/* M12 — pago no mês: soma o histórico; sem histórico, usa pagamentos_pagos
+   (legado) até a migração dos dados. Estorno é uma baixa de valor negativo. */
+const pgPagoTotalDe=(hist,legacy,id,mes)=>{
+  const h=(hist||[]).filter(x=>x.colaborador_id===id&&x.mes===mes);
+  if(h.length)return round2(h.reduce((a,x)=>a+num(x.valor),0));
+  return round2((legacy||[]).filter(x=>x.colaborador_id===id&&x.mes===mes).reduce((a,x)=>a+num(x.valor_pago),0));
+};
+const pgPagoTotal=(id,mes)=>pgPagoTotalDe(S.db.pagamentos_historico||[],S.db.pagamentos_pagos||[],id,mes);
+/* M8 — validação da baixa: nunca pagar mais que o saldo a receber no mês. */
+const validaBaixa=(aReceber,pagoAtual,valor)=>{
+  valor=num(valor);
+  if(!(valor>0))throw new Error('Informe um valor maior que zero para a baixa.');
+  const max=round2(num(aReceber)-num(pagoAtual));
+  if(round2(valor)>max+0.005)throw new Error(`Valor maior que o saldo a receber neste mês (R$ ${max.toFixed(2).replace('.',',')}). Máximo permitido: R$ ${max.toFixed(2).replace('.',',')}.`);
+  return true;
+};
+/* M11 — metragem instalada: soma de lancamentos_instalacao do item, por mês
+   (o usuário pode lançar parte do mês de cada vez) ou numa data exata. */
+const installedM2De=(rows,itemId,mes)=>(rows||[]).filter(l=>l.item_id===itemId&&String(l.data||'').slice(0,7)===mes).reduce((a,l)=>a+num(l.m2),0);
+const installedM2NaDataDe=(rows,itemId,data)=>(rows||[]).filter(l=>l.item_id===itemId&&String(l.data||'')===String(data)).reduce((a,l)=>a+num(l.m2),0);
+const installedM2=(itemId,mes)=>installedM2De(launches(),itemId,mes);
+const installedM2NaData=(itemId,data)=>installedM2NaDataDe(launches(),itemId,data);
+/* M11 (D4 alterada) — m² divergente BLOQUEIA. Tolerância: só 1 centavo de m²
+   (arredondamento de centésimos); não há tolerância percentual — se o painel
+   vier a aceitar divergência parcial, registrar aqui antes de mudar. Lançamento
+   importado do dia vale pela metragem instalada NAQUELA data, não no mês. */
+const validaM2De=(m2,instaladoMes,instaladoNaData,importado)=>{
+  m2=num(m2);instaladoMes=num(instaladoMes);instaladoNaData=num(instaladoNaData);
+  if(importado&&instaladoNaData>0&&Math.abs(m2-instaladoNaData)<=0.01)return true;
+  if(instaladoMes>0&&Math.abs(m2-instaladoMes)>0.01)throw new Error(`M² lançado (${round2(m2)} m²) difere da metragem instalada no mês (${round2(instaladoMes)} m²). Ajuste o M² lançado, a data ou a esquadria.`);
+  return true;
+};
+/* M10 — pesos: "2,1" (na ordem da seleção) ou "id:2, id:1". */
+const parsePesos=(texto,ids)=>{
+  const out={},list=arr(ids);if(!list.length)return out;
+  const txt=String(texto??'').trim();if(!txt)return out;
+  txt.split(/[,;]/).map(s=>s.trim()).filter(Boolean).forEach((tok,i)=>{
+    const m=tok.match(/^(.+?):\s*(.+)$/);
+    if(m){const id=m[1].trim(),p=num(m[2]);if(!list.includes(id))throw new Error(`Peso para colaborador desconhecido: ${id}.`);if(!(p>0))throw new Error('O peso precisa ser maior que zero.');out[id]=p;}
+    else{const p=num(tok);if(!(p>0))throw new Error('O peso precisa ser maior que zero.');if(list[i])out[list[i]]=p;}
+  });
+  return out;
+};
+/* v240-helpers-end */
 const today=()=>new Date().toISOString().slice(0,10),uid=()=>crypto.randomUUID();
-const T=['obras','clientes','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas'];const OPT=['lancamentos_instalacao','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto'];
+/* v2.4.0 — taxas_pagamento e pagamentos_historico são OPT (opcionais): o painel
+   abre mesmo que a migração 002 ainda não tenha sido aplicada (lição da v2.3.0).
+   Até a migração ser aplicada, as telas que dependem delas usam os valores
+   padrão (taxa 6/4) e o histórico vazio — sem erro no carregamento. */
+const T=['obras','clientes','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas','taxas_pagamento','pagamentos_historico'];const OPT=['lancamentos_instalacao','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','taxas_pagamento','pagamentos_historico'];
 let sb=null;const K=Object.freeze({u:window.ADO_CONFIG?.url||'',k:window.ADO_CONFIG?.publishableKey||''});
 if(K.u&&K.k&&window.supabase)sb=supabase.createClient(K.u,K.k,{auth:{storageKey:'ado-auth-session-v22',persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
 const S={db:Object.fromEntries(T.map(t=>[t,[]])),obra:localStorage.getItem('ado_obra')||'',tab:decodeURIComponent(location.hash.slice(1))||((K.u&&K.k)||localStorage.getItem('ado_local')?'dashboard':'config'),sub:'fem',q:'',clienteQ:'',period:'mensal',cols:{dim:true,fem:true,fab:true,inst:true},med:{id:localStorage.getItem('ado_medicao_id')||'',q:''}};
@@ -734,14 +821,34 @@ const F={
  item:[{k:'referencia',l:'Referência'},{k:'tipologia',l:'Tipologia'},{k:'localizacao',l:'Localização'},{k:'quantidade',l:'Quantidade',t:'number',d:1},{k:'largura_m',l:'Largura (m)',t:'number'},{k:'altura_m',l:'Altura (m)',t:'number'},{k:'vidro',l:'Vidro'},{k:'lista_corte',l:'Lista de corte'}],
  rec:()=>[{k:'data_recebimento',l:'Data',t:'date',d:today()},{k:'lista_corte',l:'Lista de corte'},{k:'nota_fiscal',l:'NF'},{k:'fornecedor',l:'Fornecedor'},{k:'classe',l:'Classe'},{k:'marca',l:'Marca'},{k:'codigo_cor',l:'Código-Cor/Ref.'},{k:'descricao',l:'Descrição'},{k:'quantidade_prevista',l:'Qtd. prevista',t:'number'},{k:'quantidade_recebida',l:'Qtd. recebida',t:'number'},{k:'responsavel',l:'Responsável'},{k:'local_estoque',l:'Local/Estoque'}],
  med:()=>[{k:'numero',l:'Número',t:'number',d:Math.max(0,...rows('medicoes').map(m=>num(m.numero)))+1},{k:'data_medicao',l:'Data da medição',t:'date',d:today()},{k:'periodo_inicio',l:'Período inicial para sincronização',t:'date',d:measurementDefaults({numero:Math.max(0,...rows('medicoes').map(m=>num(m.numero)))+1}).start},{k:'periodo_fim',l:'Período final para sincronização',t:'date',d:today()},{k:'consideracoes',l:'Considerações'},{k:'encerrada',l:'Status',t:'select',bool:1,o:[['false','Aberta'],['true','Encerrada']]},{k:'medicao_final',l:'É a medição final?',t:'select',bool:1,o:[['false','Não'],['true','Sim — devolver retenção']]}],
- custo:()=>[{k:'data_lancamento',l:'Data',t:'date',d:today()},{k:'colaborador_id',l:'Colaborador',t:'select',o:[['','—'],...S.db.colaboradores.map(c=>[c.id,c.nome])]},{k:'centro_custo_id',l:'Centro de custo',t:'select',o:[['','—'],...S.db.centros_custo.map(c=>[c.id,c.nome])]},{k:'categoria',l:'Categoria'},{k:'fornecedor',l:'Fornecedor'},{k:'descricao',l:'Descrição'},{k:'valor',l:'Valor',t:'number'}],
+ custo:()=>[{k:'data_lancamento',l:'Data',t:'date',d:today()},{k:'colaborador_id',l:'Colaborador',t:'select',o:[['','—'],...S.db.colaboradores.map(c=>[c.id,c.nome])]},{k:'centro_custo_id',l:'Centro de custo',t:'select',o:[['','—'],...S.db.centros_custo.map(c=>[c.id,c.nome])]},{k:'documento',l:'Documento / NF'},{k:'data_vencimento',l:'Data de vencimento',t:'date'},{k:'status',l:'Status',t:'select',o:[['Lançado','Lançado'],['A pagar','A pagar'],['Pago','Pago']]},{k:'fornecedor',l:'Fornecedor'},{k:'descricao',l:'Descrição'},{k:'valor',l:'Valor',t:'number'}],
  col:[{k:'nome',l:'Nome'},{k:'cargo',l:'Cargo'},{k:'empresa',l:'Empresa'},{k:'regiao',l:'Região'},{k:'ativo',l:'Ativo',t:'select',bool:1,o:[['true','Sim'],['false','Não']]}],
  cc:[{k:'codigo',l:'Código'},{k:'nome',l:'Nome'},{k:'ativo',l:'Ativo',t:'select',bool:1,o:[['true','Sim'],['false','Não']]}]
 };
 const withObra=o=>{o.obra_id=S.obra};
 const itemPre=o=>{withObra(o);o.qtd_fem??=0;o.qtd_fabricada??=0;o.qtd_instalada??=0;validateItem(o);o.area_unitaria_m2=round2(num(o.largura_m)*num(o.altura_m));o.area_total_m2=round2(o.area_unitaria_m2*num(o.quantidade));o.qtd_fem=clampStage(o,'qtd_fem');o.qtd_fabricada=clampStage(o,'qtd_fabricada');o.qtd_instalada=clampStage(o,'qtd_instalada');};
 const recPre=o=>{withObra(o);o.status=num(o.quantidade_recebida)>=num(o.quantidade_prevista)?'Recebido':'Pendente';};
-const FORMS={itens_producao:['Item de produção',F.item,itemPre],recebimentos:['Recebimento',F.rec,recPre],medicoes:['Medição',F.med,withObra],lancamentos_cc:['Lançamento',F.custo,o=>{withObra(o);o.status??='Lançado'}],colaboradores:['Colaborador',F.col],agenda_eventos:['Compromisso',()=>agFields(),o=>agPre(o)],centros_custo:['Centro de custo',F.cc],obras:['Obra',F.obra,obraPre],clientes:['Cliente',F.cliente,clientePre]};
+const custoPre=o=>{
+  withObra(o);o.status=o.status||'Lançado';
+  if(!['Lançado','A pagar','Pago'].includes(o.status))throw new Error('Status inválido — use Lançado, A pagar ou Pago. "Vencido" é calculado pela data de vencimento.');
+  if(o.data_vencimento&&o.data_lancamento&&String(o.data_vencimento)<String(o.data_lancamento))throw new Error('A data de vencimento não pode ser anterior à data do lançamento.');
+  o.documento=String(o.documento??'').trim()||null;o.fornecedor=String(o.fornecedor??'').trim()||null;o.descricao=String(o.descricao??'').trim()||null;o.origem=o.origem||'manual';
+  /* M1/D8 — lançamento gerado pelo Pagamento de Produção: valor e data só
+     mudam no Pagamento de Produção (o Centro de Custos é sincronizado). */
+  const orig=(S.db.lancamentos_cc||[]).find(x=>x.id===o.id);
+  if(orig&&custoGerado(orig)&&(num(o.valor)!==num(orig.valor)||String(o.data_lancamento||'')!==String(orig.data_lancamento||'')))throw new Error('Lançamento gerado pelo Pagamento de Produção: valor e data só podem ser alterados no Pagamento de Produção. Edite o lançamento de produção correspondente.');
+};
+const taxaPre=o=>{
+  if(!o.colaborador_id)throw new Error('Selecione o colaborador da taxa.');
+  if(!(num(o.taxa_prof)>=0)||!(num(o.taxa_ajud)>=0))throw new Error('Informe taxas maiores ou iguais a zero.');
+  if(o.vigencia_inicio&&o.vigencia_fim&&String(o.vigencia_fim)<String(o.vigencia_inicio))throw new Error('A vigência final não pode ser anterior à inicial.');
+  o.obra_id=o.obra_id||null;o.tipologia=String(o.tipologia??'').trim()||null;o.ativo=o.ativo!==false;
+  const dup=(S.db.taxas_pagamento||[]).find(t=>t.id!==o.id&&t.colaborador_id===o.colaborador_id&&(t.obra_id||null)===(o.obra_id||null)&&(t.tipologia||null)===(o.tipologia||null)&&t.ativo!==false);
+  if(dup)throw new Error('Já existe uma taxa ativa para este colaborador com a mesma obra e tipologia.');
+};
+const F_taxa=[{k:'colaborador_id',l:'Colaborador',t:'select',o:[...S.db.colaboradores.map(c=>[c.id,c.nome])]},{k:'obra_id',l:'Obra (vazio = todas)',t:'select',o:[['','Todas as obras'],...S.db.obras.map(o=>[o.id,o.nome])]},{k:'tipologia',l:'Tipologia (vazio = todas)'},{k:'taxa_prof',l:'Taxa profissional (R$/m²)',t:'number'},{k:'taxa_ajud',l:'Taxa ajudante (R$/m²)',t:'number'},{k:'vigencia_inicio',l:'Vigência inicial',t:'date'},{k:'vigencia_fim',l:'Vigência final',t:'date'},{k:'ativo',l:'Ativo',t:'select',bool:1,o:[['true','Sim'],['false','Não']]}];
+const FORMS={itens_producao:['Item de produção',F.item,itemPre],recebimentos:['Recebimento',F.rec,recPre],medicoes:['Medição',F.med,withObra],lancamentos_cc:['Lançamento',F.custo,custoPre],
+ taxas_pagamento:['Taxa de pagamento',()=>F_taxa,taxaPre],colaboradores:['Colaborador',F.col],agenda_eventos:['Compromisso',()=>agFields(),o=>agPre(o)],centros_custo:['Centro de custo',F.cc],obras:['Obra',F.obra,obraPre],clientes:['Cliente',F.cliente,clientePre]};
 function openForm(t,id,draft){
   if(t==='pagamentos_producao')return pgForm(id);
   if(t!=='obras'&&t!=='colaboradores'&&t!=='centros_custo'&&t!=='clientes'&&!S.obra)return alert('Cadastre uma obra primeiro.');
@@ -880,19 +987,23 @@ function pasteMeasurement(medId){
 function chooseMeasurementLogo(){const input=document.createElement('input');input.type='file';input.accept='image/png,image/jpeg,image/webp';input.onchange=()=>{const f=input.files?.[0];if(!f)return;if(f.size>1500000){alert('Escolha uma imagem de até 1,5 MB.');return}const fr=new FileReader();fr.onload=()=>{try{localStorage.setItem('ado_medicao_logo',String(fr.result||''));render()}catch{alert('Não foi possível guardar a imagem. Use um arquivo menor.')}};fr.readAsDataURL(f)};input.click();}
 function vRecebimento(){const rs=rows('recebimentos');
   return `<div class="grid">${kpi('Registros',rs.length)}${kpi('Recebidos',rs.filter(x=>x.status==='Recebido').length)}${kpi('Pendentes',rs.filter(x=>x.status!=='Recebido').length)}</div><div class="card"><div class="tb"><button class="ok" data-a="new" data-t="recebimentos">+ Novo recebimento</button><button class="sec2" data-a="csv" data-t="recebimentos">Exportar CSV</button></div>${tbl(['Data','Lista Corte','NF','Classe','Código/Ref','Descrição','Qtd Prev.','Qtd Rec.','Status','Ações'],rs.map(x=>`<tr><td>${esc(x.data_recebimento||'')}</td><td>${esc(x.lista_corte)}</td><td>${esc(x.nota_fiscal)}</td><td>${esc(x.classe)}</td><td>${esc(x.codigo_cor)}</td><td>${esc(x.descricao)}</td><td class="n">${fmt(x.quantidade_prevista)}</td><td class="n">${fmt(x.quantidade_recebida)}</td><td>${esc(x.status)}</td><td>${btns('recebimentos',x.id)}</td></tr>`).join(''))}</div>`;}
-async function ccSetPrev(k,v){const[ob,cat]=k.split('|'),cur=S.db.custos_previsto.find(x=>x.obra_id===ob&&x.categoria===cat),o=cur?{...cur}:{id:uid(),obra_id:ob,categoria:cat};o.valor_previsto=num(String(v).replace(',','.'));try{await save('custos_previsto',o);render()}catch(e){alert('Falha: '+e.message)}}
-const CC=()=>S.cc??={sub:'geral',o:'',e:'',m:'',d1:'',d2:'',dim:'categoria'};
+async function ccSetPrev(k,v){const[ob,ccId]=k.split('|'),byId=ccId&&ccId!=='sem',nome=byId?(S.db.centros_custo||[]).find(c=>c.id===ccId)?.nome||'':null,cur=S.db.custos_previsto.find(x=>x.obra_id===ob&&(byId?(x.centro_custo_id===ccId||(x.centro_custo_id==null&&x.categoria===nome)):(x.centro_custo_id==null&&!x.categoria))),o=cur?{...cur}:{id:uid(),obra_id:ob,centro_custo_id:byId?ccId:null,categoria:nome};o.valor_previsto=num(String(v).replace(',','.'));try{await save('custos_previsto',o);render()}catch(e){alert('Falha: '+e.message)}}
+const CC=()=>S.cc??={sub:'geral',o:'',e:'',m:'',d1:'',d2:'',dim:'categoria',s:'',q:'',cat:null};
 const ccEmp=x=>S.db.colaboradores.find(c=>c.id===x.colaborador_id)?.empresa||x.fornecedor||'Sem empresa',ccPal=['#2563eb','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#ec4899','#84cc16','#64748b'];
-function ccRows(){const c=CC();return S.db.lancamentos_cc.filter(x=>(!c.o||x.obra_id===c.o)&&(!c.e||ccEmp(x)===c.e)&&(!c.m||String(x.data_lancamento||'').slice(0,7)===c.m)&&(!c.d1||String(x.data_lancamento||'')>=c.d1)&&(!c.d2||String(x.data_lancamento||'')<=c.d2));}
+function ccRows(){const c=CC();return S.db.lancamentos_cc.filter(x=>(!c.o||x.obra_id===c.o)&&(!c.e||ccEmp(x)===c.e)&&(!c.m||String(x.data_lancamento||'').slice(0,7)===c.m)&&(!c.d1||String(x.data_lancamento||'')>=c.d1)&&(!c.d2||String(x.data_lancamento||'')<=c.d2)&&(!c.s||ccStatus(x)===c.s)&&(!c.q||[x.descricao,x.documento,x.fornecedor].join(' ').toLowerCase().includes(c.q.toLowerCase()))&&ccChartOk(x));}
+/* M4 — filtro aplicado ao clicar numa fatia/barra do gráfico (dim = categoria,
+   obra, empresa, regiao ou colaborador). */
+function ccChartOk(x){const cat=CC().cat;if(!cat)return true;const ob=S.db.obras.find(o=>o.id===x.obra_id);switch(cat.dim){case 'obra':return (ob?.nome||'Sem obra')===cat.val;case 'empresa':return ccEmp(x)===cat.val;case 'regiao':return (ob?.regiao||'Sem região')===cat.val;case 'colaborador':return (S.db.colaboradores.find(c=>c.id===x.colaborador_id)?.nome||'')===cat.val;default:return ccCategoria(x)===cat.val;}}
+function ccChartClick(dim,label){const c=CC();if(c.cat&&c.cat.dim===dim&&c.cat.val===label)c.cat=null;else c.cat={dim,val:label};c.sub='desp';render();}
 const ccGrp=(rs,f)=>{const g={};rs.forEach(x=>{const k=f(x)||'Sem informação';g[k]=(g[k]||0)+num(x.valor)});return Object.entries(g).sort((a,b)=>b[1]-a[1])};
-function ccDonut(d){
+function ccDonut(d,dim='categoria'){
   const t=d.reduce((a,x)=>a+x[1],0)||1;let off=25;
   const arcs=d.map(([l,v],i)=>{const p=v/t*100,svg=`<circle class="cc-donut-arc" tabindex="0" role="button" aria-label="${esc(l)}: ${money(v)}, ${(v/t*100).toFixed(1)}%" data-cc-index="${i}" data-cc-label="${esc(l)}" data-cc-value="${v}" data-cc-percent="${(v/t*100).toFixed(1)}" r="15.9155" cx="21" cy="21" fill="none" stroke="${ccPal[i%9]}" stroke-width="6" stroke-dasharray="${p} ${100-p}" stroke-dashoffset="${off}"/>`;off-=p;return svg}).join('');
   const legend=d.map(([l,v],i)=>`<div class="cc-donut-legend-item" tabindex="0" role="button" data-cc-index="${i}" data-cc-label="${esc(l)}" data-cc-value="${v}" data-cc-percent="${(v/t*100).toFixed(1)}"><span class="cc-legend-swatch" style="background:${ccPal[i%9]}"></span><span class="cc-legend-name">${esc(l)}</span><span class="cc-legend-value">${money(v)}</span></div>`).join('');
   const first=d[0];
-  return `<div class="cc-donut-wrap" data-cc-donut-wrap><svg class="cc-donut-chart" viewBox="0 0 42 42" aria-label="Distribuição de custos por categoria"><circle r="15.9155" cx="21" cy="21" fill="none" stroke="rgba(120,160,200,.15)" stroke-width="6"/>${arcs}<text x="21" y="20" text-anchor="middle" font-size="3" fill="#a9bdcd">TOTAL</text><text x="21" y="24.5" text-anchor="middle" font-size="3.2" font-weight="700" fill="#fff">${money(t===1&&!d.length?0:t)}</text></svg><div class="cc-donut-legend">${legend}</div><div class="cc-chart-tooltip" data-cc-tooltip></div><div class="cc-hover-detail" data-cc-detail><div class="cc-detail-title">${esc(first?.[0]||'Sem custos')}</div><div class="cc-detail-value">${money(first?.[1]||0)}</div><div class="cc-detail-meta">${first?(first[1]/t*100).toFixed(1)+'% do total filtrado':'Passe o mouse sobre uma fatia para ver os detalhes.'}</div></div></div>`;
+  return `<div class="cc-donut-wrap" data-cc-donut-wrap data-cc-dim="${esc(dim)}"><svg class="cc-donut-chart" viewBox="0 0 42 42" aria-label="Distribuição de custos por categoria"><circle r="15.9155" cx="21" cy="21" fill="none" stroke="rgba(120,160,200,.15)" stroke-width="6"/>${arcs}<text x="21" y="20" text-anchor="middle" font-size="3" fill="#a9bdcd">TOTAL</text><text x="21" y="24.5" text-anchor="middle" font-size="3.2" font-weight="700" fill="#fff">${money(t===1&&!d.length?0:t)}</text></svg><div class="cc-donut-legend">${legend}</div><div class="cc-chart-tooltip" data-cc-tooltip></div><div class="cc-hover-detail" data-cc-detail><div class="cc-detail-title">${esc(first?.[0]||'Sem custos')}</div><div class="cc-detail-value">${money(first?.[1]||0)}</div><div class="cc-detail-meta">${first?(first[1]/t*100).toFixed(1)+'% do total filtrado':'Passe o mouse sobre uma fatia para ver os detalhes.'}</div></div></div>`;
 }
-const ccBars=d=>{const mx=Math.max(...d.map(x=>x[1]),1),total=d.reduce((a,x)=>a+x[1],0)||1;return `<div class="cc-bars-wrap" data-cc-bars>${d.map(([l,v],i)=>`<div class="cc-bar-item" tabindex="0" role="button" data-cc-label="${esc(l)}" data-cc-value="${v}" data-cc-percent="${(v/total*100).toFixed(1)}"><div style="display:flex;justify-content:space-between;gap:10px;font-size:12px"><span>${esc(l)}</span><b>${money(v)}</b></div><div class="cc-bar-track"><div class="cc-bar-fill" style="width:${v/mx*100}%;background:${ccPal[i%9]};color:${ccPal[i%9]}"></div></div></div>`).join('')||'<p class="muted">Nada lançado.</p>'}<div class="cc-chart-tooltip" data-cc-tooltip></div><div class="cc-hover-detail" data-cc-detail><div class="cc-detail-title">${esc(d[0]?.[0]||'Sem lançamentos')}</div><div class="cc-detail-value">${money(d[0]?.[1]||0)}</div><div class="cc-detail-meta">${d[0]?(d[0][1]/total*100).toFixed(1)+'% do total filtrado':'Passe o mouse sobre uma barra para ver o gasto.'}</div></div></div>`};
+const ccBars=(d,dim='categoria')=>{const mx=Math.max(...d.map(x=>x[1]),1),total=d.reduce((a,x)=>a+x[1],0)||1;return `<div class="cc-bars-wrap" data-cc-bars data-cc-dim="${esc(dim)}">${d.map(([l,v],i)=>`<div class="cc-bar-item" tabindex="0" role="button" data-cc-label="${esc(l)}" data-cc-value="${v}" data-cc-percent="${(v/total*100).toFixed(1)}"><div style="display:flex;justify-content:space-between;gap:10px;font-size:12px"><span>${esc(l)}</span><b>${money(v)}</b></div><div class="cc-bar-track"><div class="cc-bar-fill" style="width:${v/mx*100}%;background:${ccPal[i%9]};color:${ccPal[i%9]}"></div></div></div>`).join('')||'<p class="muted">Nada lançado.</p>'}<div class="cc-chart-tooltip" data-cc-tooltip></div><div class="cc-hover-detail" data-cc-detail><div class="cc-detail-title">${esc(d[0]?.[0]||'Sem lançamentos')}</div><div class="cc-detail-value">${money(d[0]?.[1]||0)}</div><div class="cc-detail-meta">${d[0]?(d[0][1]/total*100).toFixed(1)+'% do total filtrado':'Passe o mouse sobre uma barra para ver o gasto.'}</div></div></div>`};
 function bindCCChartInteractions(){
   const show=(wrap,el,ev)=>{const label=el.dataset.ccLabel||'Sem informação',value=num(el.dataset.ccValue),pct=Number(el.dataset.ccPercent)||0;
     wrap.querySelectorAll('[data-cc-index]').forEach(x=>x.classList.toggle('is-active',x.dataset.ccIndex===el.dataset.ccIndex&&Boolean(el.dataset.ccIndex)));
@@ -901,39 +1012,50 @@ function bindCCChartInteractions(){
     const tip=wrap.querySelector('[data-cc-tooltip]');if(tip){tip.innerHTML=`<b>${esc(label)}</b><br>Gasto: <b>${money(value)}</b><br>Participação: ${pct.toFixed(1)}%`;tip.classList.add('visible');if(ev){const r=wrap.getBoundingClientRect();const left=Math.max(6,Math.min(ev.clientX-r.left+12,Math.max(6,r.width-275)));const top=Math.max(6,Math.min(ev.clientY-r.top+12,Math.max(6,r.height-85)));tip.style.left=left+'px';tip.style.top=top+'px';}}
   };
   const hide=wrap=>{const tip=wrap.querySelector('[data-cc-tooltip]');if(tip)tip.classList.remove('visible')};
-  $$('.cc-donut-wrap').forEach(wrap=>{const nodes=$$('[data-cc-index]',wrap);nodes.forEach(el=>{el.addEventListener('mouseenter',ev=>show(wrap,el,ev));el.addEventListener('mousemove',ev=>show(wrap,el,ev));el.addEventListener('focus',ev=>show(wrap,el,ev));el.addEventListener('mouseleave',()=>hide(wrap));el.addEventListener('blur',()=>hide(wrap));});});
-  $$('.cc-bars-wrap').forEach(wrap=>{$$('.cc-bar-item',wrap).forEach(el=>{el.addEventListener('mouseenter',ev=>show(wrap,el,ev));el.addEventListener('mousemove',ev=>show(wrap,el,ev));el.addEventListener('focus',ev=>show(wrap,el,ev));el.addEventListener('mouseleave',()=>hide(wrap));el.addEventListener('blur',()=>hide(wrap));});});
+  $$('.cc-donut-wrap').forEach(wrap=>{const nodes=$$('[data-cc-index]',wrap);nodes.forEach(el=>{el.addEventListener('mouseenter',ev=>show(wrap,el,ev));el.addEventListener('mousemove',ev=>show(wrap,el,ev));el.addEventListener('focus',ev=>show(wrap,el,ev));el.addEventListener('mouseleave',()=>hide(wrap));el.addEventListener('blur',()=>hide(wrap));el.addEventListener('click',()=>ccChartClick(wrap.dataset.ccDim||'categoria',el.dataset.ccLabel));el.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ccChartClick(wrap.dataset.ccDim||'categoria',el.dataset.ccLabel);}});});});
+  $$('.cc-bars-wrap').forEach(wrap=>{$$('.cc-bar-item',wrap).forEach(el=>{el.addEventListener('mouseenter',ev=>show(wrap,el,ev));el.addEventListener('mousemove',ev=>show(wrap,el,ev));el.addEventListener('focus',ev=>show(wrap,el,ev));el.addEventListener('mouseleave',()=>hide(wrap));el.addEventListener('blur',()=>hide(wrap));el.addEventListener('click',()=>ccChartClick(wrap.dataset.ccDim||'categoria',el.dataset.ccLabel));el.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();ccChartClick(wrap.dataset.ccDim||'categoria',el.dataset.ccLabel);}});});});
 }
 
 function vCustos(){
   const c=CC(),rs=ccRows(),tot=rs.reduce((a,x)=>a+num(x.valor),0),nm=(t,id)=>S.db[t].find(z=>z.id===id)?.nome||'',ob=id=>S.db.obras.find(o=>o.id===id),op=(v,l,s)=>`<option value="${esc(v)}" ${s===v?'selected':''}>${esc(l)}</option>`;
   const emps=[...new Set(S.db.lancamentos_cc.map(ccEmp))].sort(),meses=ccGrp(rs,x=>String(x.data_lancamento||'').slice(0,7)).filter(x=>x[0]!=='Sem informação').sort((a,b)=>a[0].localeCompare(b[0]));
   const tab=(k,l)=>`<button class="${c.sub===k?'active':''}" data-a="ccsub" data-id="${k}">${l}</button>`;
-  const flt=`<div class="tb"><select data-ccf="o"><option value="">Todas as obras</option>${S.db.obras.map(o=>op(o.id,o.nome,c.o)).join('')}</select><select data-ccf="e"><option value="">Todas as empresas</option>${emps.map(e=>op(e,e,c.e)).join('')}</select>
-   <label>Mês <input type="month" data-ccf="m" value="${esc(c.m)}"></label><label>De <input type="date" data-ccf="d1" value="${esc(c.d1)}"></label><label>Até <input type="date" data-ccf="d2" value="${esc(c.d2)}"></label><button class="sec2" data-a="ccclear">Ver tudo</button>${c.o?'':'<span class="muted">Mostrando todas as obras — selecione uma obra no seletor principal para filtrar.</span>'}</div>`;
-  const head=`<div class="card"><div class="tabs cc-subtabs">${tab('geral','Visão geral')}${tab('desp','Despesas')}${tab('prev','Previsto x Lançado')}${tab('categorias','Categorias')}</div>${flt}</div>`;
-  if(c.sub==='categorias')return head+`<div class="card"><div class="tb"><div><h3 style="margin:0">Categorias e centros de custo</h3><p class="muted" style="margin:3px 0 0">Gerencie aqui os centros usados para classificar os lançamentos. Esta área saiu do rodapé e agora fica nesta subaba.</p></div><button class="ok" data-a="new" data-t="centros_custo">+ Nova categoria</button><button class="sec2" data-a="csv" data-t="centros_custo">Exportar CSV</button></div>${tbl(['Código','Categoria / Centro de custo','Ativo','Ações'],S.db.centros_custo.map(z=>`<tr><td>${esc(z.codigo)}</td><td>${esc(z.nome)}</td><td>${z.ativo?'Sim':'Não'}</td><td>${btns('centros_custo',z.id)}</td></tr>`).join(''))}</div><div class="card"><h3 style="margin-top:0">Categorias usadas nos lançamentos</h3><p class="muted">Estas descrições são preenchidas nos lançamentos de despesas; a lista abaixo ajuda a identificar nomes já utilizados e valores vinculados.</p>${tbl(['Categoria textual','Lançamentos','Total lançado'],ccGrp(rs,x=>x.categoria||'Sem categoria').map(([cat,v])=>{const n=rs.filter(x=>(x.categoria||'Sem categoria')===cat).length;return `<tr><td>${esc(cat)}</td><td>${fmt(n)}</td><td class="n">${money(v)}</td></tr>`}).join(''))}</div>`;
-  if(c.sub==='desp')return head+`<div class="card"><div class="tb"><button class="ok" data-a="new" data-t="lancamentos_cc">+ Novo lançamento</button><button class="sec2" data-a="csv" data-t="lancamentos_cc">Exportar CSV</button></div>${tbl(['Data','Obra','Colaborador','Centro de custo','Empresa','Descrição','Valor','Ações'],rs.sort((a,b)=>String(b.data_lancamento).localeCompare(String(a.data_lancamento))).map(x=>`<tr><td>${esc(x.data_lancamento||'')}</td><td>${esc(ob(x.obra_id)?.nome||'')}</td><td>${esc(nm('colaboradores',x.colaborador_id))}</td><td>${esc(nm('centros_custo',x.centro_custo_id))}</td><td>${esc(ccEmp(x))}</td><td>${esc(x.descricao)}</td><td class="n">${money(x.valor)}</td><td>${btns('lancamentos_cc',x.id)}</td></tr>`).join(''))}</div>`;
-  if(c.sub==='prev'){const cats=[...new Set([...S.db.centros_custo.map(z=>z.nome),...rs.map(x=>x.categoria).filter(Boolean)])],obs=c.o?S.db.obras.filter(o=>o.id===c.o):S.db.obras.filter(o=>rs.some(x=>x.obra_id===o.id)||S.db.custos_previsto.some(p=>p.obra_id===o.id));
-    let TP=0,TL=0;const lines=obs.flatMap(o=>cats.map(cat=>{const pv=num(S.db.custos_previsto.find(p=>p.obra_id===o.id&&p.categoria===cat)?.valor_previsto),lc=rs.filter(x=>x.obra_id===o.id&&(x.categoria===cat||nm('centros_custo',x.centro_custo_id)===cat)).reduce((a,x)=>a+num(x.valor),0);if(!pv&&!lc)return'';TP+=pv;TL+=lc;const pc=pv?lc/pv*100:0;
-      return `<tr><td>${esc(o.nome)}</td><td>${esc(cat)}</td><td><input type="number" step="0.01" data-ccprev="${o.id}|${esc(cat)}" value="${pv||''}" placeholder="0" style="width:120px;text-align:right"></td><td class="n">${money(lc)}</td><td class="n" style="color:${lc>pv&&pv?'#ef4444':'inherit'}">${money(pv-lc)}</td><td style="min-width:140px"><div style="height:9px;border-radius:5px;background:rgba(120,160,200,.15)"><div style="height:9px;border-radius:5px;width:${Math.min(pc,100)}%;background:${pc>100?'#ef4444':'#10b981'}"></div></div><small>${pv?pc.toFixed(0)+'%':'sem previsto'}</small></td></tr>`})).join('');
-    return head+`<div class="card"><h3 style="margin-top:0">Previsto do plano x Lançado</h3><p class="muted">Digite o valor previsto de cada categoria por obra. O lançado respeita os filtros acima.</p>${tbl(['Obra','Categoria','Previsto (R$)','Lançado','Saldo','Execução'],lines+`<tr class="pgt"><td colspan="2">TOTAL</td><td class="n">${money(TP)}</td><td class="n">${money(TL)}</td><td class="n">${money(TP-TL)}</td><td></td></tr>`)}</div>`;}
-  const last=meses.slice(-1)[0],dias=rs.length?Math.max(1,Math.round((new Date(rs.reduce((a,x)=>x.data_lancamento>a?x.data_lancamento:a,''))-new Date(rs.reduce((a,x)=>x.data_lancamento<a?x.data_lancamento:a,'9999')))/864e5)+1):1,cats=ccGrp(rs,x=>x.categoria||nm('centros_custo',x.centro_custo_id));
-  const dims={categoria:x=>x.categoria||nm('centros_custo',x.centro_custo_id),obra:x=>ob(x.obra_id)?.nome,empresa:ccEmp,regiao:x=>ob(x.obra_id)?.regiao,colaborador:x=>nm('colaboradores',x.colaborador_id)};
-  const mx=Math.max(...meses.map(x=>x[1]),1),mm=v=>v.slice(5)+'/'+v.slice(2,4);
-  return head+`<div class="card" style="background:#1f3a5f;text-align:right;font-size:18px"><b>Total geral no filtro: ${money(tot)}</b></div><div class="grid">${kpi('Total no filtro',money(tot)+`<div class="muted" style="font-size:11px">${rs.length} lançamentos</div>`)}${kpi('Último mês',last?money(last[1])+`<div class="muted" style="font-size:11px">${mm(last[0])}</div>`:'—')}${kpi('Média por mês',meses.length?money(tot/meses.length):'—')}${kpi('Custo por dia',rs.length?money(tot/dias):'—')}${kpi('Maior categoria',cats[0]?esc(cats[0][0])+`<div class="muted" style="font-size:11px">${money(cats[0][1])}</div>`:'—')}${kpi('Média por lançamento',rs.length?money(tot/rs.length):'—')}</div>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:12px"><div class="card"><h3 style="margin-top:0">Distribuição por categoria</h3>${cats.length?ccDonut(cats):'<p class="muted">Sem despesas para os filtros.</p>'}</div>
-   <div class="card"><div class="tabs">${Object.keys(dims).map(k=>`<button class="${c.dim===k?'active':''}" data-a="ccdim" data-id="${k}">${k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div><h3 style="margin:0">Onde o dinheiro está indo</h3>${ccBars(ccGrp(rs,dims[c.dim]))}</div></div>
-  <div class="card"><h3 style="margin-top:0">Evolução mês a mês</h3>${meses.length?`<div style="display:flex;gap:10px;align-items:flex-end;height:190px;overflow-x:auto">${meses.map(([k,v])=>`<div style="flex:1;min-width:54px;text-align:center;font-size:11px"><div>${money(v)}</div><div style="height:${v/mx*140}px;background:#2563eb;border-radius:5px 5px 0 0;margin:3px 0"></div>${mm(k)}</div>`).join('')}</div>`:'<p class="muted">Sem lançamentos com data.</p>'}</div>`;
+  const flt=`<div class="tb"><select data-ccf="o"><option value="">Todas as obras</option>${S.db.obras.map(o=>op(o.id,o.nome,c.o)).join('')}</select><select data-ccf="e"><option value="">Todas as empresas</option>${emps.map(v=>op(v,v,c.e)).join('')}</select>
+   <select data-ccf="s"><option value="">Todos os status</option>${['Lançado','A pagar','Pago','Vencido'].map(v=>op(v,v,c.s)).join('')}</select>
+   <input data-ccf="q" placeholder="Buscar descrição, documento, fornecedor…" value="${esc(c.q||'')}" style="flex:1;min-width:180px">
+   <label>Mês <input type="month" data-ccf="m" value="${esc(c.m)}"></label><label>De <input type="date" data-ccf="d1" value="${esc(c.d1)}"></label><label>Até <input type="date" data-ccf="d2" value="${esc(c.d2)}"></label><button class="sec2" data-a="ccclear">Ver tudo</button>${c.cat?`<span class="chip">Filtro do gráfico: ${esc(c.cat.dim)} = ${esc(c.cat.val)} <button class="mini" data-a="ccclear">×</button></span>`:''}${c.o?'':'<span class="muted">Mostrando todas as obras — selecione uma obra no seletor principal para filtrar.</span>'}</div>`;
+  const head=(S.warn?`<div class="card noprint" style="border-color:#ef4444">⚠ Não foi possível ler: ${esc(S.warn)}</div>`:'')+`<div class="card noprint"><div class="tabs">${tab('geral','Visão geral')}${tab('categorias','Categorias')}${tab('desp','Despesas')}${tab('prev','Previsto x Lançado')}</div>${flt}</div>`;
+  if(c.sub==='categorias')return head+`<div class="card"><div class="tb"><button class="ok" data-a="new" data-t="centros_custo">+ Centro de custo</button></div><h3 style="margin-top:0">Centros de custo</h3><p class="muted">Cada lançamento pertence a um único centro de custo (M1). A categoria em texto livre não agrupa mais: lançamentos antigos com categoria mas sem centro aparecem em "Sem centro de custo" até serem reclassificados.</p>${tbl(['Código','Nome','Descrição','Ativo','Ações'],S.db.centros_custo.map(x=>`<tr><td>${esc(x.codigo)}</td><td>${esc(x.nome)}</td><td>${esc(x.descricao)}</td><td>${x.ativo?'Sim':'Não'}</td><td>${btns('centros_custo',x.id)}</td></tr>`).join(''))}</div><div class="card"><h3 style="margin-top:0">Custos por centro de custo</h3>${tbl(['Centro de custo','Lançamentos','Total lançado'],ccGrp(rs,ccCategoria).map(([cat,v])=>{const n=rs.filter(x=>ccCategoria(x)===cat).length;return `<tr><td>${esc(cat)}</td><td>${fmt(n)}</td><td class="n">${money(v)}</td></tr>`}).join(''))}</div>`;
+  if(c.sub==='desp')return head+`<div class="card"><div class="tb"><button class="ok" data-a="new" data-t="lancamentos_cc">+ Novo lançamento</button><button class="sec2" data-a="csv" data-t="lancamentos_cc">Exportar CSV</button></div>${tbl(['Data','Obra','Colaborador','Centro de custo','Empresa','Documento','Status','Descrição','Valor','Ações'],rs.sort((a,b)=>String(b.data_lancamento||'').localeCompare(String(a.data_lancamento||''))).map(x=>`<tr><td>${esc(x.data_lancamento||'')}</td><td>${esc(ob(x.obra_id)?.nome||'')}</td><td>${esc(nm('colaboradores',x.colaborador_id))}</td><td>${esc(ccCategoria(x))}</td><td>${esc(ccEmp(x))}</td><td>${custoGerado(x)?`<span class="chip">Gerado pelo Pagamento</span> `:''}${esc(x.documento||'—')}</td><td>${esc(ccStatus(x))}</td><td>${esc(x.descricao)}</td><td class="n">${money(x.valor)}</td><td>${btns('lancamentos_cc',x.id)}</td></tr>`).join(''))}</div>`;
+  if(c.sub==='prev'){
+    const centros=[...(S.db.centros_custo||[])];
+    const obs=c.o?S.db.obras.filter(o=>o.id===c.o):S.db.obras.filter(o=>rs.some(x=>x.obra_id===o.id)||(S.db.custos_previsto||[]).some(p=>p.obra_id===o.id));
+    let TP=0,TL=0;
+    const lines=obs.map(o=>{
+      let op2=0,ol=0;const rows=[];
+      for(const cc of [...centros,null]){
+        const pv=num((S.db.custos_previsto||[]).find(p=>p.obra_id===o.id&&(cc?(p.centro_custo_id===cc.id||(p.centro_custo_id==null&&p.categoria===cc.nome)):(p.centro_custo_id==null&&!p.categoria)))?.valor_previsto);
+        const lc=rs.filter(x=>x.obra_id===o.id&&(cc?x.centro_custo_id===cc.id:!x.centro_custo_id)).reduce((a,x)=>a+num(x.valor),0);
+        if(!pv&&!lc)continue;
+        op2+=pv;ol+=lc;
+        const pc=pv?lc/pv*100:0,key=o.id+'|'+(cc?cc.id:'sem');
+        rows.push(`<tr><td>${esc(o.nome)}</td><td>${esc(cc?cc.nome:'Sem centro de custo')}</td><td><input type="number" step="0.01" data-ccprev="${key}" value="${pv||''}" placeholder="0" style="width:120px;text-align:right"></td><td class="n">${money(lc)}</td><td class="n" style="color:${lc>pv&&pv?'#ef4444':'inherit'}">${money(pv-lc)}</td><td style="min-width:140px"><div style="height:9px;border-radius:5px;background:rgba(120,160,200,.15)"><div style="height:9px;border-radius:5px;width:${Math.min(pc,100)}%;background:${pc>100?'#ef4444':'#10b981'}"></div></div><small>${pv?pc.toFixed(0)+'%':'sem previsto'}${lc>pv&&pv?' • acima do previsto':''}</small></td></tr>`);
+      }
+      TP+=op2;TL+=ol;
+      if(!rows.length)return '';
+      const opc=op2?ol/op2*100:0;
+      return rows.join('')+`<tr class="pgt"><td>${esc(o.nome)} — total da obra</td><td></td><td class="n">${money(op2)}</td><td class="n">${money(ol)}</td><td class="n" style="color:${ol>op2&&op2?'#ef4444':'inherit'}">${money(op2-ol)}</td><td><small>${op2?opc.toFixed(0)+'% executado':'sem previsto'}${ol>op2&&op2?' • acima do previsto':''}</small></td></tr>`;
+    }).join('');
+    return head+`<div class="card"><h3 style="margin-top:0">Previsto do plano x Lançado</h3><p class="muted">Digite o valor previsto de cada centro de custo por obra. Cada lançamento conta uma única vez, pelo seu centro de custo — não há mais dupla contagem por categoria em texto livre. O lançado respeita os filtros acima. Valores em vermelho indicam estouro do previsto.</p>${tbl(['Obra','Centro de custo','Previsto (R$)','Lançado','Saldo','Execução'],lines+`<tr class="pgt"><td colspan="2">TOTAL</td><td class="n">${money(TP)}</td><td class="n">${money(TL)}</td><td class="n">${money(TP-TL)}</td><td></td></tr>`)}</div>`;
+  }
+  const last=meses.slice(-1)[0],cats=ccGrp(rs,ccCategoria),dias=new Set(rs.map(x=>String(x.data_lancamento||'').slice(0,10)).filter(Boolean)).size;
+  const aPagar=rs.filter(x=>['A pagar','Vencido'].includes(ccStatus(x))).reduce((a,x)=>a+num(x.valor),0);
+  const pago=rs.filter(x=>ccStatus(x)==='Pago').reduce((a,x)=>a+num(x.valor),0);
+  const dims={categoria:ccCategoria,obra:x=>ob(x.obra_id)?.nome||'Sem obra',empresa:ccEmp,regiao:x=>ob(x.obra_id)?.regiao||'Sem região',colaborador:x=>nm('colaboradores',x.colaborador_id)};
+  const li=(l,v,s='')=>`<div class="kpi"><span>${l}</span><b>${v}</b>${s?`<small>${s}</small>`:''}</div>`;
+  const cards=`<div class="kpis">${li('Total no filtro',money(tot))}${li('Último mês no filtro',last?money(last[1])+' — '+last[0]:'—',last?'mês mais recente entre os lançamentos filtrados':'')}${li('Média por mês',meses.length?money(tot/meses.length):'—')}${li('Custo por dia',dias?money(tot/dias):'—',dias?`total dividido por ${dias} dia(s) com lançamento`:'')}${li('Maior centro de custo',cats.length?esc(cats[0][0])+' — '+money(cats[0][1]):'—')}${li('Média por lançamento',rs.length?money(tot/rs.length):'—')}${li('A pagar no filtro',money(aPagar))}${li('Pago no filtro',money(pago))}</div>`;
+  return head+cards+`<div class="card"><h3 style="margin-top:0">Despesas por centro de custo</h3><p class="muted">Clique numa fatia ou na legenda para filtrar a lista de Despesas por esse centro de custo; clique de novo para desfazer.</p>${ccDonut(cats,'categoria')}</div><div class="card"><div class="tabs">${['categoria','obra','empresa','regiao','colaborador'].map(d=>`<button class="${c.dim===d?'active':''}" data-a="ccdim" data-id="${d}">${{categoria:'Centro de custo',obra:'Obra',empresa:'Empresa',regiao:'Região',colaborador:'Colaborador'}[d]}</button>`).join('')}</div><h3 style="margin:8px 0">Despesas por ${{categoria:'centro de custo',obra:'obra',empresa:'empresa',regiao:'região',colaborador:'colaborador'}[c.dim]}</h3><p class="muted">Clique numa barra para filtrar a lista de Despesas por essa dimensão; clique de novo para desfazer.</p>${ccBars(ccGrp(rs,dims[c.dim]),c.dim)}</div>`;
 }
-
-/* ---------- Agenda de Obras ---------- */
-const AG=()=>S.ag??={vis:'cal',mes:today().slice(0,7),o:'',t:'',s:'',q:''};
-const AG_T=['Visita a obra','Entrega de material','Medição','Instalação','Reunião','Prazo / Entrega','Outro'],AG_C=['#2563eb','#0891b2','#7c3aed','#059669','#f59e0b','#ef4444','#64748b'],AG_S=['Pendente','Em andamento','Concluído','Cancelado'];
-const agCor=t=>AG_C[Math.max(0,AG_T.indexOf(t))],agIni=x=>String(x.data_inicio||'').slice(0,10),agFim=x=>String(x.data_fim||x.data_inicio||'').slice(0,10),hh=v=>v?String(v).slice(0,5):'';
-function agFields(){return[{k:'titulo',l:'Título'},{k:'tipo',l:'Tipo',t:'select',o:AG_T.map(t=>[t,t])},{k:'obra_id',l:'Obra',t:'select',o:[...S.db.obras].sort((a,b)=>(b.id===S.obra)-(a.id===S.obra)).map(o=>[o.id,o.nome])},{k:'data_inicio',l:'Data início',t:'date',d:today()},{k:'data_fim',l:'Data fim',t:'date'},{k:'hora_inicio',l:'Hora início',t:'time'},{k:'hora_fim',l:'Hora fim',t:'time'},{k:'responsavel',l:'Responsável'},{k:'local',l:'Local'},{k:'status',l:'Situação',t:'select',o:AG_S.map(s=>[s,s])},{k:'observacoes',l:'Observações'}];}
-function agPre(o){if(localStorage.getItem('ado_ag_google')==='1'&&o.titulo&&!S.db.agenda_eventos.some(r=>r.id===o.id))window.open(gcalUrl(o),'_blank');o.hora_inicio=o.hora_inicio||null;o.hora_fim=o.hora_fim||null;o.data_fim=o.data_fim||o.data_inicio;o.origem??='manual';o.status||='Pendente';}
-function agRows(){const a=AG(),q=a.q.toLowerCase();return S.db.agenda_eventos.filter(x=>(!a.o||x.obra_id===a.o)&&(!a.t||x.tipo===a.t)&&(!a.s||x.status===a.s)&&(!q||[x.titulo,x.responsavel,x.local,x.observacoes].join(' ').toLowerCase().includes(q))).sort((p,r)=>(agIni(p)+hh(p.hora_inicio)).localeCompare(agIni(r)+hh(r.hora_inicio)));}
 function vAgenda(){
   /* B5 — os contadores usam o mesmo conjunto filtrado da lista/Kanban (agRows), não todas as obras. */
   const a=AG(),hoje=today(),all=agRows(),pend=x=>x.status!=='Concluído'&&x.status!=='Cancelado',iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),dia=n=>iso(new Date(Date.now()+n*864e5)),amanha=dia(1),sete=dia(7);
@@ -962,33 +1084,99 @@ const PG=()=>S.pg??={sub:'lanc',mes:S.db.pagamentos_producao.map(x=>String(x.dat
 const nmC=id=>S.db.colaboradores.find(c=>c.id===id)?.nome||'—',arr=v=>Array.isArray(v)?v:[];
 const pgVal=x=>({p:round2(num(x.instalacao_m2)*num(x.taxa_prof)),a:round2(num(x.instalacao_m2)*num(x.taxa_ajud))});
 function pgRows(){const p=PG();return S.db.pagamentos_producao.filter(x=>String(x.data||'').slice(0,7)===p.mes&&(!p.o||x.obra_id===p.o)&&(!p.m||x.material===p.m)&&(!p.c||arr(x.profissionais).includes(p.c)||arr(x.ajudantes).includes(p.c))).sort((a,b)=>String(a.data).localeCompare(b.data));}
-function pgSum(){const by={};const add=(id,k,v)=>{(by[id]??={p:0,a:0})[k]+=v};
-  pgRows().filter(x=>!x.oculto).forEach(x=>{const v=pgVal(x),ps=arr(x.profissionais),as=arr(x.ajudantes);ps.forEach(id=>add(id,'p',v.p/ps.length));as.forEach(id=>add(id,'a',v.a/as.length));});
-  const p=PG();Object.keys(by).forEach(id=>{by[id].pago=S.db.pagamentos_pagos.filter(x=>x.colaborador_id===id&&x.mes===p.mes).reduce((a,x)=>a+num(x.valor_pago),0)});
-  Object.keys(by).forEach(id=>{if(p.c&&id!==p.c)delete by[id]});return by;}
+function pgSum(all){const by={};const add=(id,k,v)=>{(by[id]??={p:0,a:0})[k]+=v};
+  /* Reconciliação R$ 1.237,93 (Pagamento) vs R$ 1.237,94 (Centro de Custos):
+     o resumo dividia sem arredondar por pessoa e o Centro de Custos arredondava
+     cada parte — o total exibido por pessoa ficava 0,01 acima do total do
+     lançamento. Agora os dois usam splitPgPesos e os totais fecham. */
+  pgRows().filter(x=>!x.oculto).forEach(x=>{const v=pgVal(x),ps=arr(x.profissionais),as=arr(x.ajudantes);
+    splitPgPesos(v.p,ps,x.pesos_profissionais).forEach((s,i)=>add(ps[i],'p',s));
+    splitPgPesos(v.a,as,x.pesos_ajudantes).forEach((s,i)=>add(as[i],'a',s));});
+  const p=PG();Object.keys(by).forEach(id=>{by[id].pago=pgPagoTotal(id,p.mes);by[id].saldo=round2(by[id].p+by[id].a-by[id].pago);});
+  if(!all)Object.keys(by).forEach(id=>{if(p.c&&id!==p.c)delete by[id]});return by;}
 function pgForm(id){
   const x=id?S.db.pagamentos_producao.find(r=>r.id===id):{},cs=S.db.colaboradores.filter(c=>c.ativo!==false),sel=(k,v)=>`<select id="f_${k}" multiple size="6">${cs.map(c=>`<option value="${c.id}" ${arr(v).includes(c.id)?'selected':''}>${esc(c.nome)}</option>`).join('')}</select>`;
   const it=items(),f=(k,l,t,v,e='')=>`<label>${l}<input id="f_${k}" type="${t}" value="${esc(v??'')}" ${e}></label>`;
+  const pesosTxt=(w,ids)=>arr(ids).map(i=>w?.[i]??1).join(', ');
   openModal((id?'Editar':'Novo')+' lançamento de produção',`<div class="fg">${f('data','Data','date',x.data||today())}
    <label>Esquadria instalada (opcional)<select id="f_item"><option value="">—</option>${it.map(i=>`<option value="${i.id}" ${i.id===x.item_id?'selected':''}>${esc(i.referencia)} - ${esc(i.tipologia)}</option>`).join('')}</select></label>
    ${f('material','Material / serviço','text',x.material)}${f('m2','Instalação M²','number',x.instalacao_m2??0,'step="0.01" min="0"')}${f('tp','Taxa Profissional (R$/m²)','number',x.taxa_prof??6,'step="0.01"')}${f('ta','Taxa Ajudante (R$/m²)','number',x.taxa_ajud??4,'step="0.01"')}
-   <label>Profissionais (Ctrl para vários)${sel('profs',x.profissionais)}</label><label>Ajudantes (Ctrl para vários)${sel('ajs',x.ajudantes)}</label></div>
-   <p class="muted">O valor de cada lançamento é M² × taxa e é dividido igualmente entre as pessoas marcadas.</p>`,async()=>{
+   <label>Profissionais (Ctrl para vários)${sel('profs',x.profissionais)}</label><label>Ajudantes (Ctrl para vários)${sel('ajs',x.ajudantes)}</label>
+   ${f('pesosp','Peso dos profissionais (mesma ordem da seleção, ex.: 2,1 — vazio = igual)','text',pesosTxt(x.pesos_profissionais,x.profissionais))}${f('pesoa','Peso dos ajudantes (mesma ordem da seleção)','text',pesosTxt(x.pesos_ajudantes,x.ajudantes))}</div>
+   <p class="muted">O valor de cada lançamento é M² × taxa e é dividido entre as pessoas marcadas, proporcionalmente ao peso (padrão 1 = igual). Ao escolher a esquadria, o material e o M² são preenchidos com a metragem instalada no mês; as taxas são preenchidas pela tabela de taxas do colaborador, quando houver. O M² lançado é conferido com o instalado e divergência bloqueia o salvamento.</p>`,async()=>{
     const g=k=>$('#f_'+k).value,mv=k=>[...$('#f_'+k).selectedOptions].map(o=>o.value),it0=g('item');
-    const o={...x,id:x.id||uid(),obra_id:x.obra_id||S.obra,data:g('data'),item_id:it0||null,material:g('material'),instalacao_m2:num(g('m2')),taxa_prof:num(g('tp')),taxa_ajud:num(g('ta')),profissionais:mv('profs'),ajudantes:mv('ajs'),importado:!!x.importado};
-    if(!o.data)return alert('Informe a data.');await save('pagamentos_producao',o);await pgSync(o);});}
+    const profs=mv('profs'),ajs=mv('ajs');
+    const o={...x,id:x.id||uid(),obra_id:x.obra_id||S.obra,data:g('data'),item_id:it0||null,material:g('material'),instalacao_m2:num(g('m2')),taxa_prof:num(g('tp')),taxa_ajud:num(g('ta')),profissionais:profs,ajudantes:ajs,pesos_profissionais:parsePesos(g('pesosp'),profs),pesos_ajudantes:parsePesos(g('pesoa'),ajs),importado:!!x.importado};
+    if(!o.data)throw new Error('Informe a data.');
+    if(o.instalacao_m2<0)throw new Error('O M² instalado não pode ser negativo.');
+    pgValidaM2(o);
+    await save('pagamentos_producao',o);await pgSync(o);});
+  /* M9/M11 — ao escolher a esquadria ou as pessoas, preencher material, M² e
+     taxas (só quando a taxa ainda está no padrão 6/4, para não desfazer uma
+     edição manual). */
+  const itemSel=$('#f_item'),dataEl=$('#f_data');
+  const fillTaxas=()=>{const it2=items().find(i=>i.id===itemSel?.value),tip=it2?.tipologia||null,data=dataEl?.value||today();
+    const fp=[...($('#f_profs')?.selectedOptions||[])][0]?.value,fa=[...($('#f_ajs')?.selectedOptions||[])][0]?.value;
+    const tp=fp?taxaEfetiva(fp,'prof',S.obra,tip,data):null,ta=fa?taxaEfetiva(fa,'ajud',S.obra,tip,data):null;
+    if(tp!=null&&[6,0].includes(num($('#f_tp').value)))$('#f_tp').value=tp;
+    if(ta!=null&&[4,0].includes(num($('#f_ta').value)))$('#f_ta').value=ta;};
+  const fillItem=()=>{const it2=items().find(i=>i.id===itemSel?.value);if(!it2)return;$('#f_material').value=(it2.referencia||'')+(it2.tipologia?' - '+it2.tipologia:'');const mes=(dataEl?.value||today()).slice(0,7);const inst=installedM2(it2.id,mes);if(inst>0)$('#f_m2').value=inst;fillTaxas();};
+  if(itemSel)itemSel.onchange=fillItem;if(dataEl)dataEl.onchange=()=>{if(itemSel?.value)fillItem();};
+  const fp2=$('#f_profs'),fa2=$('#f_ajs');if(fp2)fp2.onchange=fillTaxas;if(fa2)fa2.onchange=fillTaxas;
+}
 async function pgSync(o){
   const pre='PGPROD:'+o.id+':';
   for(const c of S.db.lancamentos_cc.filter(c=>String(c.documento||'').startsWith(pre)))await del('lancamentos_cc',c.id);
+  /* M7 (D3) — lançamento oculto não vai para o Centro de Custos: os lançamentos
+     gerados são removidos acima e nenhum novo é criado. */
+  if(o.oculto)return;
   let cc=S.db.centros_custo.find(c=>c.nome==='Pagamento produção');
   if(!cc){cc={id:uid(),codigo:'CC-PP',nome:'Pagamento produção',ativo:true};await save('centros_custo',cc);}
   const v=pgVal(o);
-  /* B8 — distribui o resto dos centavos para o primeiro colaborador, em vez de arredondar cada divisão isoladamente (a soma passa a fechar com o total). */
-  for(const[ids,tot,fn]of[[arr(o.profissionais),v.p,'Profissional'],[arr(o.ajudantes),v.a,'Ajudante']]){
-    if(!ids.length)continue;const base=round2(tot/ids.length);let resto=round2(tot-base*ids.length);
-    for(let i=0;i<ids.length;i++){const id=ids[i],valor=round2(base+(i===0?resto:0));await save('lancamentos_cc',{id:uid(),obra_id:o.obra_id,colaborador_id:id,centro_custo_id:cc.id,data_lancamento:o.data,competencia:'',categoria:'Pagamento produção',fornecedor:'',descricao:(o.material||'Instalação')+' — '+fn+' — '+nmC(id),documento:pre+id+':'+fn[0],quantidade:1,valor,status:'Lançado',observacoes:''});}}
+  /* B8/M10 — divisão com peso opcional; o resto dos centavos vai para o maior
+     peso. A mesma função é usada no resumo (pgSum), para os dois totais
+     fecharem (reconciliação de R$ 1.237,93 vs R$ 1.237,94). */
+  for(const[ids,tot,fn,pesos]of[[arr(o.profissionais),v.p,'Profissional',o.pesos_profissionais],[arr(o.ajudantes),v.a,'Ajudante',o.pesos_ajudantes]]){
+    if(!ids.length)continue;const shares=splitPgPesos(tot,ids,pesos);
+    for(let i=0;i<ids.length;i++){const id=ids[i],valor=shares[i];await save('lancamentos_cc',{id:uid(),obra_id:o.obra_id,colaborador_id:id,centro_custo_id:cc.id,data_lancamento:o.data,competencia:String(o.data||'').slice(0,7),categoria:'Pagamento produção',fornecedor:'',descricao:(o.material||'Instalação')+' — '+fn+' — '+nmC(id),documento:pre+id+':'+fn[0],quantidade:1,valor,status:'Lançado',origem:'pagamento_producao',observacoes:''});}}
 }
-async function pgSetPago(id,v){const p=PG(),cur=S.db.pagamentos_pagos.find(x=>x.colaborador_id===id&&x.mes===p.mes),o=cur?{...cur}:{id:uid(),colaborador_id:id,mes:p.mes};o.valor_pago=num(String(v).replace(',','.'));try{await save('pagamentos_pagos',o);render()}catch(e){alert('Falha: '+e.message)}}
+async function pgSetPago(id,v){if(v===''||v==null)return;try{await pgAddBaixa(id,{valor:num(String(v).replace(',','.')),data_pagamento:today(),forma_pagamento:'outro'});}catch(e){alert('Falha: '+e.message);render();}}
+/* M8/M12 — baixa de pagamento: cada baixa é uma linha de pagamentos_historico
+   (com obra opcional e data própria), validada contra o saldo a receber. */
+async function pgAddBaixa(id,bx){
+  const p=PG(),c0=p.c;p.c='';const by=pgSum(true);p.c=c0;
+  const due=round2((by[id]?.p||0)+(by[id]?.a||0)),pago=pgPagoTotal(id,p.mes);
+  validaBaixa(due,pago,bx.valor);
+  if(!bx.data_pagamento)throw new Error('Informe a data do pagamento.');
+  const row={id:uid(),colaborador_id:id,obra_id:bx.obra_id||p.o||null,mes:p.mes,valor:round2(num(bx.valor)),data_pagamento:bx.data_pagamento,forma_pagamento:bx.forma_pagamento||'outro',documento:String(bx.documento||'').trim()||null,observacoes:String(bx.observacoes||'').trim()||null,estorno_de:bx.estorno_de||null,criado_em:new Date().toISOString()};
+  await save('pagamentos_historico',row);render();return row;
+}
+async function pgEstornoBaixa(h){
+  const pago=pgPagoTotal(h.colaborador_id,h.mes);
+  if(round2(pago-num(h.valor))<-0.005)throw new Error('Não é possível estornar: o valor pago ficaria negativo.');
+  await save('pagamentos_historico',{id:uid(),colaborador_id:h.colaborador_id,obra_id:h.obra_id||null,mes:h.mes,valor:round2(-num(h.valor)),data_pagamento:today(),forma_pagamento:h.forma_pagamento||'outro',documento:'Estorno de '+(h.documento||h.id),observacoes:'Estorno',estorno_de:h.id,criado_em:new Date().toISOString()});
+}
+function pgBaixaModal(id){
+  const p=PG(),by=pgSum(true),r=by[id]||{p:0,a:0,pago:0,saldo:0},hist=(S.db.pagamentos_historico||[]).filter(h=>h.colaborador_id===id&&h.mes===p.mes).sort((a,b)=>String(a.data_pagamento||'').localeCompare(String(b.data_pagamento||'')));
+  const estornado=new Set(hist.filter(h=>h.valor<0).map(h=>h.estorno_de));
+  openModal('Histórico de pagamentos — '+nmC(id),`<p class="muted">Mês ${p.mes} · A receber ${money(round2(r.p+r.a))} · Pago ${money(r.pago||0)} · Saldo ${money(round2((r.p+r.a)-(r.pago||0)))}</p>${tbl(['Data','Valor','Forma','Documento','Obs.','Ações'],hist.map(h=>`<tr><td>${esc(h.data_pagamento||'')}</td><td class="n">${money(h.valor)}</td><td>${esc(h.forma_pagamento||'')}</td><td>${esc(h.documento||'')}</td><td>${esc(h.observacoes||'')}</td><td>${h.valor>0&&!estornado.has(h.id)?`<button class="mini dg" data-a="pgestorno" data-id="${h.id}">Estornar</button>`:'—'}</td></tr>`).join('')||'<tr><td colspan="6" class="muted">Nenhuma baixa neste mês.</td></tr>')}<div class="fg"><label>Nova baixa — data<input id="f_bx_data" type="date" value="${today()}"></label><label>Valor (R$)<input id="f_bx_valor" type="number" step="0.01" min="0"></label><label>Forma<select id="f_bx_forma"><option value="pix">PIX</option><option value="transferencia">Transferência</option><option value="dinheiro">Dinheiro</option><option value="boleto">Boleto</option><option value="outro">Outro</option></select></label><label>Documento / comprovante<input id="f_bx_doc"></label><label>Observações<input id="f_bx_obs"></label></div>`,async()=>{
+    const v=num($('#f_bx_valor').value);if(!v)return;
+    await pgAddBaixa(id,{valor:v,data_pagamento:$('#f_bx_data').value,forma_pagamento:$('#f_bx_forma').value,documento:$('#f_bx_doc').value,observacoes:$('#f_bx_obs').value});
+  });
+}
+/* M11 (D4 alterada) — confere o m² lançado com a metragem instalada da
+   Produção; divergência BLOQUEIA o salvamento. */
+function pgValidaM2(o){
+  if(!o.item_id)return;
+  const mes=String(o.data||'').slice(0,7),inst=installedM2(o.item_id,mes),instData=installedM2NaData(o.item_id,o.data);
+  const it=items().find(i=>i.id===o.item_id);
+  try{validaM2De(o.instalacao_m2,inst,instData,!!o.importado);}catch(e){
+    const ref=it?it.referencia:o.item_id;
+    throw new Error(e.message+` Esquadria ${ref}, mês ${mes}. Lançamentos parciais devem somar a metragem instalada no mês.`);
+  }
+  o.m2_conferido=inst>0?Math.abs(num(o.instalacao_m2)-inst)<=0.01:null;
+}
+
 function vPagamento(){
   const p=PG(),mn=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],[y,m]=p.mes.split('-').map(Number),all=pgRows(),vis=all.filter(x=>!x.oculto),by=pgSum();
   const tab=(k,l)=>`<button class="${p.sub===k?'active':''}" data-a="pgsub" data-id="${k}">${l}</button>`;
@@ -999,19 +1187,21 @@ function vPagamento(){
    <select data-pgf="c"><option value="">Todos os colaboradores</option>${S.db.colaboradores.map(c=>op(c.id,c.nome,p.c)).join('')}</select><select data-pgf="m"><option value="">Todos os materiais</option>${mats.map(v=>op(v,v,p.m)).join('')}</select>
    <select data-pgf="o"><option value="">Todas as obras</option>${S.db.obras.map(o=>op(o.id,o.nome,p.o)).join('')}</select><button class="sec2" data-a="pgclear">Limpar filtros</button></div>
    <div class="tb"><button class="ok" data-a="new" data-t="pagamentos_producao">+ Novo lançamento</button><button class="sec2" data-a="pgimp">Importar esquadrias instaladas</button><button class="sec2" data-a="csv" data-t="pagamentos_producao">Exportar CSV</button><button class="sec2" data-a="pgprint">🖨 Imprimir</button></div>`;
-  const chips=l=>arr(l).map(id=>`<span class="chip">${esc(nmC(id))}</span>`).join('')||'—',calc=x=>{const v=pgVal(x),np=arr(x.profissionais).length,na=arr(x.ajudantes).length;return{p:np?v.p:0,a:na?v.a:0,sp:np?v.p/np:0,sa:na?v.a/na:0}};
+  const chips=l=>arr(l).map(id=>`<span class="chip">${esc(nmC(id))}</span>`).join('')||'—',calc=x=>{const v=pgVal(x),ps=arr(x.profissionais),as=arr(x.ajudantes),sp=splitPgPesos(v.p,ps,x.pesos_profissionais),sa=splitPgPesos(v.a,as,x.pesos_ajudantes);return{p:ps.length?v.p:0,a:as.length?v.a:0,sp:sp[0]||0,sa:sa[0]||0}};
   const oid=[...new Set(all.map(x=>x.obra_id))].sort((a,b)=>(S.db.obras.find(o=>o.id===a)?.nome||'').localeCompare(S.db.obras.find(o=>o.id===b)?.nome||''));
   const blocks=oid.map(id=>{const xs=all.filter(x=>x.obra_id===id),T=xs.filter(x=>!x.oculto).reduce((a,x)=>{const c=calc(x);a.m+=num(x.instalacao_m2);a.p+=c.p;a.a+=c.a;return a},{m:0,p:0,a:0});
     const rows=xs.map(x=>{const c=calc(x);return `<tr${x.oculto?' style="opacity:.4;text-decoration:line-through"':''}><td>${esc(x.data)}</td><td>${esc(x.material)}</td><td class="n">${fmt(x.instalacao_m2)}</td><td class="n">${money(x.taxa_prof)}/m²</td><td class="n">${money(x.taxa_ajud)}/m²</td><td>${chips(x.profissionais)}</td><td>${chips(x.ajudantes)}</td><td class="n">${c.sp?money(c.sp):'—'}</td><td class="n">${c.sa?money(c.sa):'—'}</td><td>${btns('pagamentos_producao',x.id,`<button class="mini" data-a="pghide" data-id="${x.id}">${x.oculto?'Mostrar':'Ocultar'}</button> `)}</td></tr>`}).join('')+`<tr class="pgt"><td colspan="2">Total</td><td class="n">${fmt(T.m)}</td><td colspan="4"></td><td class="n">${money(T.p)}</td><td class="n">${money(T.a)}</td><td></td></tr>`;
     return `<div class="card pgblk"><div class="pgh"><span>${esc(S.db.obras.find(o=>o.id===id)?.nome||'Sem obra')}</span><span>METRAGEM: ${fmt(T.m)} m² | CUSTO: ${money(T.p+T.a)}</span></div>${tbl(['Data','Material','M²','Taxa prof.','Taxa ajud.','Profissional(is)','Ajudante(s)','Val. prof.','Val. ajud.','Ações'],rows)}</div>`}).join('')||`<div class="card"><p class="muted">Nenhum lançamento em ${mn[m-1]}/${y}.</p></div>`;
   const ids=Object.keys(by).sort((a,b)=>nmC(a).localeCompare(nmC(b))),Z=ids.reduce((a,id)=>({p:a.p+by[id].p,a:a.a+by[id].a,g:a.g+by[id].pago}),{p:0,a:0,g:0}),mt=vis.reduce((a,x)=>a+num(x.instalacao_m2),0);
-  const sum=tbl(['Colaborador','Total profissional','Total ajudante','Total a receber','Valor pago (R$)'],ids.map(id=>{const r=by[id];return `<tr><td>${esc(nmC(id))}</td><td class="n">${money(r.p)}</td><td class="n">${money(r.a)}</td><td class="n"><b>${money(r.p+r.a)}</b></td><td><input type="number" step="0.01" data-pgpago="${id}" value="${r.pago||''}" placeholder="0" style="width:120px;text-align:right"></td></tr>`}).join('')+`<tr class="pgt"><td>TOTAL GERAL</td><td class="n">${money(Z.p)}</td><td class="n">${money(Z.a)}</td><td class="n">${money(Z.p+Z.a)}</td><td class="n">${money(Z.g)}</td></tr>`);
+  const overpaid=ids.filter(id=>round2(by[id].pago)>round2(by[id].p+by[id].a)+0.005);
+  const warn=overpaid.length?`<div class="card" style="border-color:#ef4444">⚠ Pagamento acima do total a receber neste mês: ${overpaid.map(id=>`${esc(nmC(id))} — pago ${money(by[id].pago)} de ${money(by[id].p+by[id].a)}`).join('; ')}. Corrija o valor pago no histórico.</div>`:'';
+  const sum=tbl(['Colaborador','Total profissional','Total ajudante','Total a receber','Pago','Saldo','Nova baixa (R$)','Histórico'],ids.map(id=>{const r=by[id];return `<tr><td>${esc(nmC(id))}</td><td class="n">${money(r.p)}</td><td class="n">${money(r.a)}</td><td class="n"><b>${money(r.p+r.a)}</b></td><td class="n">${money(r.pago)}</td><td class="n" style="color:${r.saldo<0?'#ef4444':'inherit'}">${money(r.saldo)}</td><td><input type="number" step="0.01" data-pgpago="${id}" value="" placeholder="Adicionar baixa…" style="width:120px;text-align:right"></td><td><button class="mini" data-a="pghist" data-id="${id}">Histórico</button></td></tr>`}).join('')+`<tr class="pgt"><td>TOTAL GERAL</td><td class="n">${money(Z.p)}</td><td class="n">${money(Z.a)}</td><td class="n">${money(Z.p+Z.a)}</td><td class="n">${money(Z.g)}</td><td class="n">${money(Z.p+Z.a-Z.g)}</td><td></td><td></td></tr>`);
   const E={};ids.forEach(id=>{const e=S.db.colaboradores.find(c=>c.id===id)?.empresa||'Sem empresa',r=by[id];(E[e]??={t:0,g:0});E[e].t+=r.p+r.a;E[e].g+=r.pago});
   const emp=tbl(['Empresa','Custo no mês','Valor pago','Saldo'],Object.entries(E).sort((a,b)=>b[1].t-a[1].t).map(([e,r])=>`<tr><td>${esc(e)}</td><td class="n">${money(r.t)}</td><td class="n">${money(r.g)}</td><td class="n">${money(r.t-r.g)}</td></tr>`).join(''));
   const li=(l,v,c='')=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:5px 0;${c}"><span>${l}</span><b>${v}</b></div>`;
-  return head+`<div class="card noprint">${flt}</div>${blocks}<div class="card pgresumo"><h3 style="margin-top:0">Resumo de Pagamento do Mês — ${mn[m-1]}/${y}</h3><div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start"><div>${sum}</div><div class="card" style="margin:0"><h3 style="margin:0 0 6px">TOTAIS GERAIS DO MÊS</h3>${li('Metragem total',fmt(mt)+' m²')}${li('Total profissionais',money(Z.p))}${li('Total ajudantes',money(Z.a))}${li('Custo total produção',money(Z.p+Z.a),'border-top:1px solid var(--line)')}${li('Valor pago',money(Z.g))}${li('Saldo',money(Z.p+Z.a-Z.g),'border-top:1px solid var(--line)')}</div></div><h3>Custo por empresa no mês</h3>${emp}</div>`;
+  return head+warn+`<div class="card noprint">${flt}</div>${blocks}<div class="card pgresumo"><h3 style="margin-top:0">Resumo de Pagamento do Mês — ${mn[m-1]}/${y}</h3><div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start"><div>${sum}</div><div class="card" style="margin:0"><h3 style="margin:0 0 6px">TOTAIS GERAIS DO MÊS</h3>${li('Metragem total',fmt(mt)+' m²')}${li('Total profissionais',money(Z.p))}${li('Total ajudantes',money(Z.a))}${li('Custo total produção',money(Z.p+Z.a),'border-top:1px solid var(--line)')}${li('Valor pago',money(Z.g))}${li('Saldo',money(Z.p+Z.a-Z.g),'border-top:1px solid var(--line)')}</div></div><h3>Custo por empresa no mês</h3>${emp}</div>`;
 }
-function vColab(){return `<div class="card"><div class="tb"><button class="ok" data-a="new" data-t="colaboradores">+ Colaborador</button></div>${tbl(['Nome','Cargo','Empresa','Região','Ativo','Ações'],S.db.colaboradores.map(x=>`<tr><td>${esc(x.nome)}</td><td>${esc(x.cargo)}</td><td>${esc(x.empresa)}</td><td>${esc(x.regiao)}</td><td>${x.ativo?'Sim':'Não'}</td><td>${btns('colaboradores',x.id)}</td></tr>`).join(''))}</div>`;}
+function vColab(){return `<div class="card"><div class="tb"><button class="ok" data-a="new" data-t="colaboradores">+ Colaborador</button></div>${tbl(['Nome','Cargo','Empresa','Região','Ativo','Ações'],S.db.colaboradores.map(x=>`<tr><td>${esc(x.nome)}</td><td>${esc(x.cargo)}</td><td>${esc(x.empresa)}</td><td>${esc(x.regiao)}</td><td>${x.ativo?'Sim':'Não'}</td><td>${btns('colaboradores',x.id)}</td></tr>`).join(''))}</div><div class="card"><div class="tb"><div><h3 style="margin:0">Taxas de pagamento</h3><p class="muted" style="margin:3px 0 0">Taxa por colaborador, com obra e tipologia opcionais (vazio = todas). A taxa mais específica vale; sem taxa vigente, usa-se o padrão R$ 6,00 / R$ 4,00 por m².</p></div><button class="ok" data-a="new" data-t="taxas_pagamento">+ Nova taxa</button></div>${tbl(['Colaborador','Obra','Tipologia','Taxa prof.','Taxa ajud.','Vigência','Ativo','Ações'],(S.db.taxas_pagamento||[]).map(x=>`<tr><td>${esc(nmC(x.colaborador_id))}</td><td>${esc(S.db.obras.find(o=>o.id===x.obra_id)?.nome||'Todas')}</td><td>${esc(x.tipologia||'Todas')}</td><td class="n">${money(x.taxa_prof)}/m²</td><td class="n">${money(x.taxa_ajud)}/m²</td><td>${esc(x.vigencia_inicio||'')} → ${esc(x.vigencia_fim||'')}</td><td>${x.ativo!==false?'Sim':'Não'}</td><td>${btns('taxas_pagamento',x.id)}</td></tr>`).join(''))}</div>`;}
 function per(d,p){const[y,m,dd]=d.split('-').map(Number),mn=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],z=n=>String(n).padStart(2,'0');
   if(p==='anual')return[y*1e4,''+y];if(p==='mensal')return[y*1e4+m*100,`${mn[m-1]}/${String(y).slice(2)}`];
   if(p==='quinzenal'){const q=dd<=15?1:2;return[y*1e4+m*100+q,`${q}ª quinz ${mn[m-1]}/${String(y).slice(2)}`]}
@@ -1526,8 +1716,8 @@ const A={
  agvis:id=>{AG().vis=id;render()},
  agmes:d=>{d=Number(d);const a=AG(),[y,m]=a.mes.split('-').map(Number),n=d?new Date(y,m-1+d,1):new Date();a.mes=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');render()},
   pgprint:()=>printCurrent(S.tab==='medicoes'?`Boletim-de-Medicao-${MED().id||'Obra'}`:'Pagamento-de-Producao'),
- pghide:async id=>{const x=S.db.pagamentos_producao.find(r=>r.id===id);try{await save('pagamentos_producao',{...x,oculto:!x.oculto});render()}catch(e){alert('Falha: '+e.message)}},
- ccsub:async id=>{if(!await ADOAccess.guard('sub',id))return;CC().sub=id;render()},ccdim:id=>{CC().dim=id;render()},ccclear:()=>{Object.assign(CC(),{o:'',e:'',m:'',d1:'',d2:''});render()},
+ pghide:async id=>{const x=S.db.pagamentos_producao.find(r=>r.id===id);const nx={...x,oculto:!x.oculto};try{await save('pagamentos_producao',nx);await pgSync(nx);render()}catch(e){alert('Falha: '+e.message)}},
+ ccsub:async id=>{if(!await ADOAccess.guard('sub',id))return;CC().sub=id;render()},ccdim:id=>{CC().dim=id;render()},ccclear:()=>{Object.assign(CC(),{o:'',e:'',m:'',d1:'',d2:'',s:'',q:'',cat:null});render()},
  medselect:async id=>{MED().id=id;try{localStorage.setItem('ado_medicao_id',id)}catch{};render()},
  medprev:()=>{const ms=rows('medicoes').sort((a,b)=>num(a.numero)-num(b.numero)),i=ms.findIndex(x=>x.id===MED().id);if(i>0){MED().id=ms[i-1].id;try{localStorage.setItem('ado_medicao_id',MED().id)}catch{};render()}},
  mednext:()=>{const ms=rows('medicoes').sort((a,b)=>num(a.numero)-num(b.numero)),i=ms.findIndex(x=>x.id===MED().id);if(i>=0&&i<ms.length-1){MED().id=ms[i+1].id;try{localStorage.setItem('ado_medicao_id',MED().id)}catch{};render()}},
@@ -1540,9 +1730,9 @@ const A={
  pgmes:d=>{d=Number(d);const p=PG(),[y,m]=p.mes.split('-').map(Number),n=new Date(y,m-1+d,1);p.mes=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');render()},
  pgclear:()=>{Object.assign(PG(),{c:'',m:'',o:''});render()},
  pgimp:async()=>{const p=PG(),have=new Set(S.db.pagamentos_producao.filter(x=>x.importado).map(x=>x.item_id+'|'+x.data)),last=S.db.pagamentos_producao.slice(-1)[0]||{},
-  nw=launches().filter(l=>String(l.data).slice(0,7)===p.mes&&!have.has(l.item_id+'|'+l.data)).map(l=>({id:uid(),obra_id:S.obra,data:l.data,item_id:l.item_id,material:(l.ref||'')+(l.tip?' - '+l.tip:''),instalacao_m2:+l.m2.toFixed(2),taxa_prof:num(last.taxa_prof)||6,taxa_ajud:num(last.taxa_ajud)||4,profissionais:[],ajudantes:[],importado:true}));
+  nw=launches().filter(l=>String(l.data).slice(0,7)===p.mes&&!have.has(l.item_id+'|'+l.data)).map(l=>({id:uid(),obra_id:S.obra,data:l.data,item_id:l.item_id,material:(l.ref||'')+(l.tip?' - '+l.tip:''),instalacao_m2:+l.m2.toFixed(2),taxa_prof:num(last.taxa_prof)||6,taxa_ajud:num(last.taxa_ajud)||4,profissionais:[],ajudantes:[],pesos_profissionais:{},pesos_ajudantes:{},m2_conferido:true,importado:true}));
   if(!nw.length)return alert('Nenhuma instalação nova neste mês para importar.');try{await saveMany('pagamentos_producao',nw);alert(nw.length+' lançamento(s) importado(s). Informe os profissionais e ajudantes em Editar.');render()}catch(e){alert('Falha: '+e.message)}},
- pgpago:async id=>{const p=PG(),cur=S.db.pagamentos_pagos.find(x=>x.colaborador_id===id&&x.mes===p.mes),v=prompt('Valor pago neste mês (R$):',cur?cur.valor_pago:'0');if(v===null)return;const o=cur?{...cur}:{id:uid(),colaborador_id:id,mes:p.mes};o.valor_pago=num(String(v).replace(',','.'));try{await save('pagamentos_pagos',o);render()}catch(e){alert('Falha: '+e.message)}},
+ pgpago:async id=>{pgBaixaModal(id)},pghist:async id=>{pgBaixaModal(id)},pgestorno:async hid=>{const h=(S.db.pagamentos_historico||[]).find(x=>x.id===hid);if(!h)return;if(h.valor<=0)return alert('Esta baixa já é um estorno.');if((S.db.pagamentos_historico||[]).some(x=>x.estorno_de===hid))return alert('Esta baixa já foi estornada.');if(!confirm('Estornar esta baixa de '+money(h.valor)+'? O valor volta ao saldo a receber.'))return;try{await pgEstornoBaixa(h);closeModal();pgBaixaModal(h.colaborador_id);}catch(e){alert('Falha: '+e.message)}},
  tab:async id=>{if(!await ADOAccess.guard('tab',id))return;if(S.tab==='diarioObra'&&id!=='diarioObra')diaryCameraStop();S.tab=id;S.q='';history.replaceState(null,'','#'+id);$('#drawer').classList.remove('open');render()},
  sub:id=>{S.sub=id;S.tab='liberacao';S.q='';$('#drawer').classList.remove('open');render()},
  collapse:()=>$('#shell').classList.toggle('drawer-collapsed'),
@@ -1550,6 +1740,7 @@ const A={
  new:(_,b)=>openForm(b.dataset.t),edit:(id,b)=>openForm(b.dataset.t,id),
  del:async(id,b)=>{/* Clientes v2.3.0 — pré-checagem antes de confirmar: cliente com obras não pode ser excluído (sem cascata). */
    if(b.dataset.t==='clientes'){const n=obrasDeCliente(id).length;if(n){alert(`Este cliente tem ${n} obra(s) vinculada(s) e não pode ser excluído. Transfira as obras para outro cliente ou exclua as obras primeiro.`);return;}}
+   if(b.dataset.t==='lancamentos_cc'){const row=S.db.lancamentos_cc.find(x=>x.id===id);if(row&&custoGerado(row)){alert('Lançamento gerado pelo Pagamento de Produção: não pode ser excluído aqui. Oculte ou exclua o lançamento de produção correspondente — o Centro de Custos é sincronizado automaticamente.');return;}}
    if(!confirm('Excluir este registro?'))return;await del(b.dataset.t,id);if(b.dataset.t==='obras'){S.obra=S.db.obras[0]?.id||''}render()},
  newObra:()=>openForm('obras'),editObra:()=>O()?openForm('obras',S.obra):openForm('obras'),
  csv:(_,b)=>csv(b.dataset.t),
@@ -1616,9 +1807,11 @@ const A={
         sem interromper os demais registros. Documento ausente é aceito aqui
         (restauração de registros migrados, D6). */
      if(t==='clientes'){const c={...r};try{clientePre(c,{importacao:true});}catch(e){erros.push(`Cliente "${r.nome||r.id||'?'}": ${e.message}`);continue;}await save(t,c);continue;}
+     if(t==='taxas_pagamento'){const r2={...r};try{taxaPre(r2);}catch(e){erros.push(`Taxa "${r2.colaborador_id||r2.id||'?'}": ${e.message}`);continue;}await save(t,r2);continue;}
+     if(t==='pagamentos_historico'){const r2={...r};if(!r2.colaborador_id||!r2.mes||!/^\d{4}-\d{2}$/.test(String(r2.mes))||!r2.data_pagamento){erros.push(`Baixa "${r2.id||'?'}": colaborador, mês (AAAA-MM) e data do pagamento são obrigatórios.`);continue;}await save(t,r2);continue;}
      await save(t,r);
    }
-   render();alert(erros.length?`Importado. ${erros.length} cliente(s) rejeitado(s) na validação:\n${erros.join('\n')}`:'Importado.');}catch(e){alert('Falha: '+e.message)}};f.click()}
+   render();alert(erros.length?`Importado. ${erros.length} registro(s) rejeitado(s) na validação:\n${erros.join('\n')}`:'Importado.');}catch(e){alert('Falha: '+e.message)}};f.click()}
 };
 
 document.addEventListener('change',async e=>{
