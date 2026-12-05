@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
 const {PGlite}=require(process.env.ADO_TEST_PGLITE || '@electric-sql/pglite');
 const db=new PGlite();
 const ids={admin:'2855897f-fa4c-4765-ada3-fb0416439279',otherAdmin:'00000000-0000-4000-8000-000000000002',user:'00000000-0000-4000-8000-000000000003',visitor:'00000000-0000-4000-8000-000000000004',obra:'00000000-0000-4000-8000-000000000005',item:'00000000-0000-4000-8000-000000000006'};
-const tables=['obras','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas','diario_obra','clientes'];
+const tables=['obras','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','taxas_pagamento','pagamentos_historico','agenda_eventos','custos_previsto','eap_tarefas','diario_obra','clientes'];
 async function actor(role,id){await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.query("select set_config('request.jwt.claim.role',$1,false)",[role]);await db.exec('set role '+role);}
 async function denied(sql,params=[]){let error;try{await db.query(sql,params);}catch(e){error=e;}assert.ok(error,'A operação deveria ser negada: '+sql);return error.message;}
 (async()=>{
@@ -73,6 +73,13 @@ async function denied(sql,params=[]){let error;try{await db.query(sql,params);}c
  const delCli=await db.query('select public.ado_delete_records($1,$2,$3,false) as count',[ids.admin,'clientes',[clienteId]]);assert.equal(delCli.rows[0].count,1);
  await db.query('update obras set cliente_id=null where id=$1',[ids.obra]);
  await actor('authenticated',ids.user);
+ // Custos/Pagamento v2.4.0: taxas e histórico — escrita só com a aba 'pagamento'.
+ await actor('authenticated',ids.visitor);await denied('insert into taxas_pagamento values($1,$2)',['00000000-0000-4000-8000-000000000060',ids.obra]);
+ await actor('authenticated',ids.user);await denied('insert into taxas_pagamento values($1,$2)',['00000000-0000-4000-8000-000000000060',ids.obra]);
+ await actor('authenticated',ids.admin);await db.query('insert into taxas_pagamento values($1,$2)',['00000000-0000-4000-8000-000000000060',ids.obra]);
+ await actor('authenticated',ids.visitor);await denied('insert into pagamentos_historico values($1,$2)',['00000000-0000-4000-8000-000000000061',ids.obra]);
+ await actor('authenticated',ids.admin);await db.query('insert into pagamentos_historico values($1,$2)',['00000000-0000-4000-8000-000000000061',ids.obra]);
+ await actor('authenticated',ids.user); // volta ao ator que o trecho original assume
  await denied('select public.handle_new_user()');
  assert.equal((await db.query('select * from agenda_eventos')).rows.length,0);assert.equal((await db.query('select * from painel_perfis')).rows.length,1);
  await denied('insert into agenda_eventos values($1,$2)',['00000000-0000-4000-8000-000000000010',ids.obra]);
