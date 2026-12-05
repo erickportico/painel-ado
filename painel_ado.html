@@ -80,6 +80,9 @@ button{cursor:pointer;background:#2563eb;border-color:#2563eb;font-weight:700}bu
 .tw.obras-table th:last-child{background:#17233a}
 .tw.obras-table td:last-child{background:#0d2036;white-space:nowrap}
 .tw.obras-table td:nth-child(2),.tw.obras-table td:nth-child(3){white-space:normal;min-width:150px;max-width:230px}
+/* Clientes v2.3.0 — mesma responsividade da tabela de Obras a 768 px: coluna Ações fixa à direita (regra .obras-table), Nome quebra linha. */
+.tw.clientes-table table{min-width:720px}
+.tw.clientes-table td:nth-child(1){white-space:normal;min-width:150px;max-width:230px}
 table{border-collapse:collapse;width:100%;font-size:12px}th,td{border:1px solid var(--line);padding:8px 9px;white-space:nowrap}
 th{background:#17233a;font-size:10px;text-transform:uppercase;letter-spacing:.03em}td.n{text-align:right;font-variant-numeric:tabular-nums}.c{text-align:center}
 tbody tr:hover td{background:rgba(90,130,190,.08)}.empty{text-align:center;color:var(--mut);padding:18px}
@@ -130,6 +133,7 @@ td{border-color:rgba(119,158,187,.18)}
   .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
   .tabs button{flex:none}
   .tw.obras-table table{min-width:560px}
+  .tw.clientes-table table{min-width:560px}
   .tw.obras-table td:nth-child(2),.tw.obras-table td:nth-child(3){min-width:120px;max-width:180px}
 }
 @media print{
@@ -528,7 +532,7 @@ td{border-color:rgba(119,158,187,.18)}
     <button class="drawer-btn" id="btnConfig" data-a="tab" data-id="config" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></svg><span>Configurações</span></button>
   </nav>
   <div class="drawer-bottom">
-    <div class="version">Versão 2.2.5 • Painel de Indicadores</div>
+    <div class="version">Versão 2.3.0 • Painel de Indicadores</div>
     <div class="status-box"><div class="status-row"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg><span id="tSb">Verificando...</span><b id="dSb"></b></div></div>
   </div>
 </aside>
@@ -549,11 +553,75 @@ const num=v=>Number(v)||0,round2=v=>Math.round((num(v)+Number.EPSILON)*100)/100,
 const clampStage=(x,k)=>Math.max(0,Math.min(num(x.quantidade),num(x[k])));
 const stagePct=(x,k)=>{const t=num(x.quantidade);return t?clampStage(x,k)/t*100:0;};
 const validateItem=o=>{const q=num(o.quantidade);if(!(q>=1))throw new Error('Quantidade deve ser ao menos 1.');if(!(num(o.largura_m)>0))throw new Error('Largura (m) deve ser maior que 0.');if(!(num(o.altura_m)>0))throw new Error('Altura (m) deve ser maior que 0.');for(const[k,l]of[['qtd_fem','Liberação (FEM)'],['qtd_fabricada','Fabricação'],['qtd_instalada','Instalação']]){const v=num(o[k]);if(v<0||v>q)throw new Error(l+' não pode ser menor que 0 nem maior que a quantidade ('+q+').');}};
+/* ===== Clientes v2.3.0 — validação de documento (CNPJ ou CPF), formatação e lookup =====
+   D7 alterada: a v1 suporta CNPJ OU CPF. O documento é armazenado só com dígitos;
+   a formatação é só na exibição. A validação completa dos dígitos verificadores
+   (mod 11) fica aqui; no banco fica só a check de formato (001_clientes.sql). */
+const somenteDigitos=v=>String(v??'').replace(/\D/g,'');
+const UFS=['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
+const digitoMod11=(digitos,pesos)=>{const s=digitos.reduce((a,d,i)=>a+d*pesos[i],0),r=s%11;return r<2?0:11-r;};
+const validaCNPJ=v=>{const d=somenteDigitos(v);if(d.length!==14||/^(\d)\1{13}$/.test(d))return false;const n=d.split('').map(Number);return digitoMod11(n.slice(0,12),[5,4,3,2,9,8,7,6,5,4,3,2])===n[12]&&digitoMod11(n.slice(0,13),[6,5,4,3,2,9,8,7,6,5,4,3,2])===n[13];};
+const validaCPF=v=>{const d=somenteDigitos(v);if(d.length!==11||/^(\d)\1{10}$/.test(d))return false;const n=d.split('').map(Number);return digitoMod11(n.slice(0,9),[10,9,8,7,6,5,4,3,2])===n[9]&&digitoMod11(n.slice(0,10),[11,10,9,8,7,6,5,4,3,2])===n[10];};
+const validaDocumento=(tipo,v)=>tipo==='cpf'?validaCPF(v):validaCNPJ(v);
+const tipoPorTamanho=d=>d.length===11?'cpf':d.length===14?'cnpj':null;
+const formataDocumento=c=>{const d=somenteDigitos(c?.documento??c??'');const t=c?.tipo_documento||tipoPorTamanho(d);if(t==='cpf'&&d.length===11)return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4');if(t==='cnpj'&&d.length===14)return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5');return d;};
+const rotuloDocumento=c=>{const t=c?.tipo_documento||tipoPorTamanho(somenteDigitos(c?.documento??''));return t==='cpf'?'CPF':'CNPJ';};
+const formataCEP=v=>{const d=somenteDigitos(v).slice(0,8);return d.length>5?d.slice(0,5)+'-'+d.slice(5):d;};
+const formataTelefone=v=>{const d=somenteDigitos(v).slice(0,11);if(d.length>10)return d.replace(/(\d{2})(\d{5})(\d{4})/,'($1) $2-$3');if(d.length>6)return d.replace(/(\d{2})(\d{4})(\d{0,4})/,'($1) $2-$3');if(d.length>2)return d.replace(/(\d{2})(\d*)/,'($1) $2');return d;};
+/* D2 — única fonte de verdade para o nome do cliente de uma obra: lookup por
+   cliente_id; sem ele, o texto obras.cliente (fallback de obras antigas, D5). */
+const clienteDe=o=>{const cs=S.db.clientes||[];return cs.find(c=>c.id===o?.cliente_id)||(o?.cliente?{nome:o.cliente}:null);};
+const obrasDeCliente=id=>(S.db.obras||[]).filter(o=>o.cliente_id===id);
+const clienteRotulo=c=>{const doc=formataDocumento(c);return (c.nome||'')+(doc?` — ${rotuloDocumento(c)} ${doc}`:' (documento pendente)');};
+const clienteOptions=cur=>{const list=[...(S.db.clientes||[])].sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR'));const opts=[['','— Sem cliente —']];const seen=new Set();for(const c of list){if(!c.ativo&&c.id!==cur)continue;seen.add(c.id);opts.push([c.id,clienteRotulo(c)]);}if(cur&&!seen.has(cur)){const c=(S.db.clientes||[]).find(x=>x.id===cur);if(c)opts.push([c.id,clienteRotulo(c)]);}opts.push(['__novo__','+ Novo cliente']);return opts;};
+const clienteCell=o=>{const c=clienteDe(o);if(!c)return '';let s=esc(c.nome);if(c.id)s+=c.documento?`<br><span class="muted">${rotuloDocumento(c)} ${esc(formataDocumento(c))}</span>`:'<br><span class="muted">documento pendente</span>';return s;};
+/* Normaliza e valida o cliente antes de salvar (formulário e importação JSON, D8).
+   Documento obrigatório na criação; na edição de um registro migrado sem
+   documento, o vazio é permitido (selo "documento pendente", D6). O tipo é
+   inferido pelo tamanho (11 dígitos = CPF, 14 = CNPJ) e prevalece sobre o
+   select — nunca comparar o texto formatado (R5). */
+const clientePre=(o,opts={})=>{
+  o.nome=String(o.nome??'').trim();o.nome_fantasia=String(o.nome_fantasia??'').trim()||null;
+  o.tipo_documento=o.tipo_documento==='cpf'?'cpf':'cnpj';
+  o.documento=somenteDigitos(o.documento)||null;
+  o.cep=somenteDigitos(o.cep)||null;o.contato_telefone=somenteDigitos(o.contato_telefone)||null;
+  for(const k of['contato_nome','endereco','bairro','cidade','observacoes'])o[k]=String(o[k]??'').trim()||null;
+  o.uf=String(o.uf??'').trim().toUpperCase()||null;o.ativo=o.ativo!==false;
+  if(!['condominio','empresa','orgao_publico','outro'].includes(o.tipo))o.tipo='condominio';
+  if(!o.nome)throw new Error('Informe o nome do cliente (razão social).');
+  const existente=(S.db.clientes||[]).find(c=>c.id===o.id);
+  if(o.documento){
+    const tipo=tipoPorTamanho(o.documento);
+    if(!tipo)throw new Error('Documento inválido: informe 11 dígitos para CPF ou 14 dígitos para CNPJ.');
+    o.tipo_documento=tipo;
+    if(!validaDocumento(tipo,o.documento))throw new Error((tipo==='cpf'?'CPF':'CNPJ')+' inválido — confira os dígitos.');
+    const outro=(S.db.clientes||[]).find(c=>c.documento===o.documento&&c.id!==o.id);
+    if(outro)throw new Error(`Já existe um cliente com este ${tipo==='cpf'?'CPF':'CNPJ'}: ${outro.nome}.`);
+  }else if(!existente&&!opts.importacao){
+    throw new Error('Informe o CNPJ ou o CPF do cliente.');
+  }
+  if(o.contato_email&&!/^\S+@\S+\.\S+$/.test(o.contato_email))throw new Error('E-mail de contato inválido.');
+  if(o.uf&&!UFS.includes(o.uf))throw new Error('UF inválida — use a sigla do estado (ex.: PB).');
+  if(o.cep&&o.cep.length!==8)throw new Error('CEP inválido — informe 8 dígitos.');
+  o.atualizado_em=new Date().toISOString();
+};
+/* Obra: o cliente vem do select (cliente_id); o texto obras.cliente é o snapshot
+   de exibição, preenchido a partir do cliente selecionado (D1/D5). Na criação a
+   seleção é obrigatória; na edição de obra antiga, "— Sem cliente —" mantém o
+   texto existente como fallback. */
+const obraPre=o=>{
+  if(o.cliente_id==='__novo__')throw new Error('Conclua o cadastro do novo cliente antes de salvar a obra.');
+  if(o.cliente_id){const c=(S.db.clientes||[]).find(x=>x.id===o.cliente_id);if(!c)throw new Error('Cliente selecionado não encontrado. Selecione novamente.');o.cliente=c.nome;}
+  else o.cliente_id=null;
+  const criando=!(S.db.obras||[]).some(x=>x.id===o.id);
+  if(criando&&!o.cliente_id)throw new Error('Selecione um cliente para a obra.');
+};
+/* ===== fim Clientes v2.3.0 ===== */
 const today=()=>new Date().toISOString().slice(0,10),uid=()=>crypto.randomUUID();
-const T=['obras','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas'];const OPT=['lancamentos_instalacao','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto'];
+const T=['obras','clientes','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas'];const OPT=['lancamentos_instalacao','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto'];
 let sb=null;const K=Object.freeze({u:window.ADO_CONFIG?.url||'',k:window.ADO_CONFIG?.publishableKey||''});
 if(K.u&&K.k&&window.supabase)sb=supabase.createClient(K.u,K.k,{auth:{storageKey:'ado-auth-session-v22',persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
-const S={db:Object.fromEntries(T.map(t=>[t,[]])),obra:localStorage.getItem('ado_obra')||'',tab:decodeURIComponent(location.hash.slice(1))||((K.u&&K.k)||localStorage.getItem('ado_local')?'dashboard':'config'),sub:'fem',q:'',period:'mensal',cols:{dim:true,fem:true,fab:true,inst:true},med:{id:localStorage.getItem('ado_medicao_id')||'',q:''}};
+const S={db:Object.fromEntries(T.map(t=>[t,[]])),obra:localStorage.getItem('ado_obra')||'',tab:decodeURIComponent(location.hash.slice(1))||((K.u&&K.k)||localStorage.getItem('ado_local')?'dashboard':'config'),sub:'fem',q:'',clienteQ:'',period:'mensal',cols:{dim:true,fem:true,fab:true,inst:true},med:{id:localStorage.getItem('ado_medicao_id')||'',q:''}};
 const TITLES={indicadores:['Painel de Indicadores','Visão integrada dos módulos da obra selecionada.'],dashboard:['Painel Geral de Produção','Visão consolidada do acompanhamento da obra.'],producao:['Produção e Instalação','Itens, tipologias, quantitativos e acompanhamento físico.'],liberacao:['Avanço de Liberação','Liberação, fabricação e instalação.'],medicoes:['Boletim de Medição','Medições e acompanhamento financeiro.'],recebimento:['Recebimento de Materiais','Entradas e controle dos materiais recebidos.'],custos:['Centro de Custos','Lançamentos e custos da obra.'],colaboradores:['Colaboradores','Equipe e vínculos das obras.'],agenda:['Agenda de Obras','Visitas, entregas, medições e compromissos das obras.'],diarioObra:['Diário de Obra','Registro diário de serviços, ocorrências, condições climáticas e relatório fotográfico.'],planoMestre:['Plano Mestre da Obra','EAP, fases, tarefas, marcos, dependências e cronograma Gantt.'],pagamento:['Pagamento de Produção','Lançamentos por m² instalado, resumo por colaborador e valores pagos.'],graficos:['Gráficos & Relatórios','Indicadores e relatórios.'],config:['Configurações','Supabase, backup e dados.']};
 const NAV=[['sec','Módulos'],['dashboard','🏠 Painel Geral de Produção'],['producao','▦ Produção e Instalação'],['liberacao','🔓 Avanço de Liberação'],['medicoes','💲 Boletim de Medição'],['recebimento','📦 Recebimento de Materiais'],['custos','🧾 Centro de Custos'],['colaboradores','👥 Colaboradores'],['graficos','📊 Gráficos & Relatórios'],['sec','Administração'],['config','⚙ Configurações']];
 
@@ -638,8 +706,9 @@ const closeModal=()=>{$('#modal').classList.remove('open');document.dispatchEven
 document.addEventListener('keydown',e=>{if(!$('#modal').classList.contains('open'))return;if(e.key==='Escape'){e.preventDefault();$('#mc').click();return;}if(e.key!=='Tab')return;const focusable=$$('button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href]', $('#modal')).filter(n=>n.offsetParent!==null);if(!focusable.length)return;const first=focusable[0],last=focusable[focusable.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}});
 const fld=(f,v)=>{const id='f_'+f.k;let inp;
   if(f.t==='select')inp=`<select id="${id}">${f.o.map(([a,b])=>`<option value="${esc(a)}" ${String(a)===String(v??'')?'selected':''}>${esc(b)}</option>`).join('')}</select>`;
-  else inp=`<input id="${id}" type="${f.t||'text'}" value="${esc(v??(f.d??''))}" ${f.t==='number'?'step="any"':''}>`;
-  return `<div><label>${esc(f.l)}</label>${inp}</div>`;};
+  else inp=`<input id="${id}" type="${f.t||'text'}" value="${esc(v??(f.d??''))}" ${f.t==='number'?'step="any"':''}${f.mask?` data-mask="${f.mask}"`:''}>`;
+  /* Clientes v2.3.0: f.filter adiciona um campo de busca que filtra as opções do select abaixo. */
+  return `<div><label>${esc(f.l)}</label>${f.filter?`<input data-filter-for="${id}" placeholder="${esc(f.filter)}" style="width:100%;margin-bottom:4px">`:''}${inp}</div>`;};
 function form(title,t,fields,row,pre){
   const x=row||{};
   openModal(title,`<div class="fg">${fields.map(f=>fld(f,x[f.k])).join('')}</div>`,async()=>{
@@ -658,7 +727,10 @@ function metrics(){const xs=items(),q=xs.reduce((a,x)=>a+num(x.quantidade),0)||1
 
 /* ---------- formulários ---------- */
 const F={
- obra:[{k:'nome',l:'Nome da obra'},{k:'cliente',l:'Cliente'},{k:'endereco',l:'Endereço'},{k:'regiao',l:'Região'},{k:'contrato_valor',l:'Valor do contrato',t:'number'},{k:'contrato_m2',l:'M² contrato',t:'number'},{k:'percentual_instalacao',l:'Percentual do contrato referente à instalação (%)',t:'number',d:8},{k:'status',l:'Status',t:'select',o:[['Em Andamento','Em Andamento'],['Concluída','Concluída'],['Paralisada','Paralisada']]}],
+ /* Clientes v2.3.0: F.obra é função para montar o select de clientes com a obra
+    em edição (o cliente atual entra nas opções mesmo se inativo). */
+ obra:row=>[{k:'nome',l:'Nome da obra'},{k:'cliente_id',l:'Cliente',t:'select',filter:'Buscar cliente por nome ou documento',o:clienteOptions(row?.cliente_id)},{k:'endereco',l:'Endereço'},{k:'regiao',l:'Região'},{k:'contrato_valor',l:'Valor do contrato',t:'number'},{k:'contrato_m2',l:'M² contrato',t:'number'},{k:'percentual_instalacao',l:'Percentual do contrato referente à instalação (%)',t:'number',d:8},{k:'status',l:'Status',t:'select',o:[['Em Andamento','Em Andamento'],['Concluída','Concluída'],['Paralisada','Paralisada']]}],
+ cliente:[{k:'nome',l:'Nome (razão social)'},{k:'nome_fantasia',l:'Nome fantasia'},{k:'tipo_documento',l:'Tipo de documento',t:'select',o:[['cnpj','CNPJ'],['cpf','CPF']]},{k:'documento',l:'CNPJ / CPF',mask:'documento'},{k:'tipo',l:'Tipo',t:'select',o:[['condominio','Condomínio'],['empresa','Empresa'],['orgao_publico','Órgão público'],['outro','Outro']]},{k:'contato_nome',l:'Contato — nome'},{k:'contato_telefone',l:'Contato — telefone',mask:'telefone'},{k:'contato_email',l:'Contato — e-mail'},{k:'endereco',l:'Endereço'},{k:'bairro',l:'Bairro'},{k:'cidade',l:'Cidade'},{k:'uf',l:'UF',t:'select',o:[['','—'],...UFS.map(u=>[u,u])]},{k:'cep',l:'CEP',mask:'cep'},{k:'observacoes',l:'Observações'},{k:'ativo',l:'Ativo',t:'select',bool:1,o:[['true','Sim'],['false','Não']]}],
  item:[{k:'referencia',l:'Referência'},{k:'tipologia',l:'Tipologia'},{k:'localizacao',l:'Localização'},{k:'quantidade',l:'Quantidade',t:'number',d:1},{k:'largura_m',l:'Largura (m)',t:'number'},{k:'altura_m',l:'Altura (m)',t:'number'},{k:'vidro',l:'Vidro'},{k:'lista_corte',l:'Lista de corte'}],
  rec:()=>[{k:'data_recebimento',l:'Data',t:'date',d:today()},{k:'lista_corte',l:'Lista de corte'},{k:'nota_fiscal',l:'NF'},{k:'fornecedor',l:'Fornecedor'},{k:'classe',l:'Classe'},{k:'marca',l:'Marca'},{k:'codigo_cor',l:'Código-Cor/Ref.'},{k:'descricao',l:'Descrição'},{k:'quantidade_prevista',l:'Qtd. prevista',t:'number'},{k:'quantidade_recebida',l:'Qtd. recebida',t:'number'},{k:'responsavel',l:'Responsável'},{k:'local_estoque',l:'Local/Estoque'}],
  med:()=>[{k:'numero',l:'Número',t:'number',d:Math.max(0,...rows('medicoes').map(m=>num(m.numero)))+1},{k:'data_medicao',l:'Data da medição',t:'date',d:today()},{k:'periodo_inicio',l:'Período inicial para sincronização',t:'date',d:measurementDefaults({numero:Math.max(0,...rows('medicoes').map(m=>num(m.numero)))+1}).start},{k:'periodo_fim',l:'Período final para sincronização',t:'date',d:today()},{k:'consideracoes',l:'Considerações'},{k:'encerrada',l:'Status',t:'select',bool:1,o:[['false','Aberta'],['true','Encerrada']]},{k:'medicao_final',l:'É a medição final?',t:'select',bool:1,o:[['false','Não'],['true','Sim — devolver retenção']]}],
@@ -669,12 +741,37 @@ const F={
 const withObra=o=>{o.obra_id=S.obra};
 const itemPre=o=>{withObra(o);o.qtd_fem??=0;o.qtd_fabricada??=0;o.qtd_instalada??=0;validateItem(o);o.area_unitaria_m2=round2(num(o.largura_m)*num(o.altura_m));o.area_total_m2=round2(o.area_unitaria_m2*num(o.quantidade));o.qtd_fem=clampStage(o,'qtd_fem');o.qtd_fabricada=clampStage(o,'qtd_fabricada');o.qtd_instalada=clampStage(o,'qtd_instalada');};
 const recPre=o=>{withObra(o);o.status=num(o.quantidade_recebida)>=num(o.quantidade_prevista)?'Recebido':'Pendente';};
-const FORMS={itens_producao:['Item de produção',F.item,itemPre],recebimentos:['Recebimento',F.rec,recPre],medicoes:['Medição',F.med,withObra],lancamentos_cc:['Lançamento',F.custo,o=>{withObra(o);o.status??='Lançado'}],colaboradores:['Colaborador',F.col],agenda_eventos:['Compromisso',()=>agFields(),o=>agPre(o)],centros_custo:['Centro de custo',F.cc],obras:['Obra',F.obra]};
-function openForm(t,id){
+const FORMS={itens_producao:['Item de produção',F.item,itemPre],recebimentos:['Recebimento',F.rec,recPre],medicoes:['Medição',F.med,withObra],lancamentos_cc:['Lançamento',F.custo,o=>{withObra(o);o.status??='Lançado'}],colaboradores:['Colaborador',F.col],agenda_eventos:['Compromisso',()=>agFields(),o=>agPre(o)],centros_custo:['Centro de custo',F.cc],obras:['Obra',F.obra,obraPre],clientes:['Cliente',F.cliente,clientePre]};
+function openForm(t,id,draft){
   if(t==='pagamentos_producao')return pgForm(id);
-  if(t!=='obras'&&t!=='colaboradores'&&t!=='centros_custo'&&!S.obra)return alert('Cadastre uma obra primeiro.');
-  const[n,f,pre]=FORMS[t],fields=typeof f==='function'?f():f,row=id?S.db[t].find(x=>x.id===id):null;
-  form((row?'Editar ':'Novo ')+n,t,fields,row,pre);
+  if(t!=='obras'&&t!=='colaboradores'&&t!=='centros_custo'&&t!=='clientes'&&!S.obra)return alert('Cadastre uma obra primeiro.');
+  const[n,f,pre]=FORMS[t],row=draft||(id?S.db[t].find(x=>x.id===id):null),fields=typeof f==='function'?f(row):f;
+  form((row&&S.db[t].some(x=>x.id===row.id)?'Editar ':'Novo ')+n,t,fields,row,pre);
+  if(t==='obras')bindObraClienteSelect(id,draft);
+}
+/* Clientes v2.3.0 — atalho "+ Novo cliente" no formulário de obra: guarda o
+   rascunho da obra, abre o formulário de cliente e, ao salvar, reabre a obra
+   já com o cliente selecionado. Se fechar sem salvar, a obra volta intacta. */
+function obraFormDraft(){
+  const fields=typeof F.obra==='function'?F.obra():F.obra,o={};
+  fields.forEach(f=>{const el=$('#f_'+f.k);if(!el)return;let v=el.value;if(f.t==='number')v=num(v);else if(f.bool)v=v==='true';else if(v===''&&(f.t==='date'||f.t==='select'))v=null;o[f.k]=v;});
+  return o;
+}
+function bindObraClienteSelect(obraId,draft){
+  const sel=$('#f_cliente_id');if(!sel)return;
+  sel.onchange=()=>{
+    if(sel.value!=='__novo__')return;
+    const d=obraFormDraft(),prevId=draft?.cliente_id??(obraId?S.db.obras.find(x=>x.id===obraId)?.cliente_id??null:null);
+    if(obraId||draft?.id)d.id=obraId||draft.id;
+    d.cliente_id=prevId;d.cliente=draft?.cliente??(obraId?S.db.obras.find(x=>x.id===obraId)?.cliente??null:null);
+    sel.value=prevId||'';
+    const novoId=uid();
+    form('Novo Cliente','clientes',F.cliente,{id:novoId},clientePre);
+    const ms=$('#ms'),origSave=ms.onclick,mc=$('#mc'),origClose=mc.onclick;
+    const restore=()=>{$('#mc').onclick=closeModal;};
+    mc.onclick=()=>{origClose();restore();openForm('obras',d.id||null,d);};
+    ms.onclick=async()=>{await origSave();restore();const c=(S.db.clientes||[]).find(x=>x.id===novoId);if(c)openForm('obras',d.id||null,{...d,cliente_id:novoId,cliente:c.nome});};
+  };
 }
 
 /* ---------- módulos ---------- */
@@ -696,7 +793,11 @@ function prodTable(edit){
   return `<div class="ss"><div><div class="t">Total de peças</div><div class="v">${fmt(tq)}</div><div class="s">${xs.length} linha(s)</div><div class="s"><b>${fmt(ta)} m² previstos</b></div></div>${box('fem','FEM • Liberação','qtd_fem','liberado')}${box('fab','Fabricação','qtd_fabricada','fabricado')}${box('inst','Instalação','qtd_instalada','instalado')}</div>
   <div class="card"><div class="tb"><input id="q" value="${esc(S.q)}" placeholder="Filtrar por ref, tipologia, localização...">${edit?`<button class="sec2" data-a="cols">⚙ Colunas</button><button class="sec2" data-a="paste">📋 Colar planilha</button><button class="ok" data-a="new" data-t="itens_producao">+ Adicionar item</button>`:''}<button class="sec2" onclick="printCurrent('Producao-e-Instalacao')">🖨 Imprimir / PDF</button></div><div class="tw"><table class="production-table">${head}<tbody>${body||`<tr><td class="empty" colspan="${cols.length+1}">Nenhum item de produção.</td></tr>`}</tbody></table></div></div>`;
 }
-function vDashboard(){const m=metrics(),o=O();return `<div class="grid">${kpi('Peças',fmt(m.q))}${kpi('Área prevista',fmt(m.area)+' m²')}${kpi('Liberação FEM',fmt(m.fem)+'%')}${kpi('Fabricação',fmt(m.fab)+'%')}${kpi('Instalação',fmt(m.inst)+'%')}${kpi('Recebimentos',m.rec)}${kpi('Custos',money(m.custos))}</div><div class="card"><h3 style="margin:0 0 4px">${esc(o?.nome||'Nenhuma obra selecionada')}</h3><p class="muted" style="margin:0 0 10px">${esc(o?.cliente||'')} ${esc(o?.endereco||'')}</p><div class="grid" style="margin:0">${pbar('FEM',m.fem,'#ff7800')}${pbar('Fabricação',m.fab,'#0077be')}${pbar('Instalação',m.inst,'#10b981')}</div></div>`+weatherPanel()+prodTable(false);}
+function vDashboard(){const m=metrics(),o=O(),c=clienteDe(o);
+  /* Clientes v2.3.0: nome e documento resolvidos por lookup; sem cliente
+     cadastrado, mostra o texto da obra (fallback, D5). */
+  const clienteTxt=c?esc(c.nome)+(c.id?(c.documento?` — ${rotuloDocumento(c)} ${esc(formataDocumento(c))}`:' — documento pendente'):''):esc(o?.cliente||'');
+  return `<div class="grid">${kpi('Peças',fmt(m.q))}${kpi('Área prevista',fmt(m.area)+' m²')}${kpi('Liberação FEM',fmt(m.fem)+'%')}${kpi('Fabricação',fmt(m.fab)+'%')}${kpi('Instalação',fmt(m.inst)+'%')}${kpi('Recebimentos',m.rec)}${kpi('Custos',money(m.custos))}</div><div class="card"><h3 style="margin:0 0 4px">${esc(o?.nome||'Nenhuma obra selecionada')}</h3><p class="muted" style="margin:0 0 10px">${clienteTxt} ${esc(o?.endereco||'')}</p><div class="grid" style="margin:0">${pbar('FEM',m.fem,'#ff7800')}${pbar('Fabricação',m.fab,'#0077be')}${pbar('Instalação',m.inst,'#10b981')}</div></div>`+weatherPanel()+prodTable(false);}
 function vProducao(){return prodTable(true);}
 function vLiberacao(){
   const tabs=[['fem','Liberação (FEM)'],['fab','Evolução de Fabricação'],['inst','Evolução de Instalações']];
@@ -938,9 +1039,17 @@ function vGraficos(){
   <div class="card"><div class="tb" style="justify-content:space-between"><h3 style="margin:0">INSTALAÇÃO POR PERÍODO</h3><select id="period">${['semanal','quinzenal','mensal','anual'].map(p=>`<option ${S.period===p?'selected':''}>${p}</option>`).join('')}</select></div>${evoChart(R,tot,mx,m.area)}</div>
   <div class="card"><div class="tb"><h3 style="margin:0">RELATÓRIO DE LANÇAMENTOS DE INSTALAÇÃO</h3><button class="sec2" onclick="printCurrent('Lancamentos-de-Instalacao')">🖨 Imprimir / PDF</button></div>${tbl(['Data','Referência','Tipologia','Qtd instalada','Área instalada'],L.sort((a,b)=>a.data.localeCompare(b.data)).map(l=>`<tr><td>${new Date(l.data+'T00:00:00').toLocaleDateString('pt-BR')}</td><td>${esc(l.ref)}</td><td>${esc(l.tip)}</td><td class="n">${fmt(l.qtd)}</td><td class="n">${fmt(l.m2)} m²</td></tr>`).join(''))}</div>`;
 }
-function vConfig(){return `${ADOAccess.connectionView()}
+/* Clientes v2.3.0 — seção em Configurações, entre Backup e Obras. Reusa tbl()/
+   btns() e o padrão obras-table a 768 px; a contagem de obras evita excluir
+   sem saber o impacto. */
+function vConfig(){
+  const q=(S.clienteQ||'').trim().toLowerCase();
+  const list=[...(S.db.clientes||[])].sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR'))
+    .filter(c=>!q||`${c.nome||''} ${c.nome_fantasia||''} ${c.documento||''} ${formataDocumento(c)}`.toLowerCase().includes(q));
+  return `${ADOAccess.connectionView()}
  <div class="card"><h3 style="margin-top:0">Backup</h3><div class="tb"><button class="sec2" data-a="exp">Exportar JSON</button><button class="sec2" data-a="imp">Importar JSON</button><input type="file" id="impf" accept=".json" hidden></div><p class="muted">A importação adiciona/atualiza registros por id.</p></div>
- <div class="card"><h3 style="margin-top:0">Obras</h3>${tbl(['Código','Nome','Cliente','Status','Ações'],S.db.obras.map(o=>`<tr><td>${esc(o.codigo||'')}</td><td>${esc(o.nome)}</td><td>${esc(o.cliente)}</td><td>${esc(o.status)}</td><td>${btns('obras',o.id)}</td></tr>`).join(''),undefined,'obras-table')}</div>`;}
+ <div class="card"><h3 style="margin-top:0">Clientes</h3><div class="tb"><button class="ok" data-a="new" data-t="clientes">+ Novo cliente</button><input id="clienteQ" value="${esc(S.clienteQ||'')}" placeholder="Buscar por nome ou documento..."></div>${tbl(['Nome','Documento','Contato','Cidade/UF','Obras','Status','Ações'],list.map(c=>`<tr><td>${esc(c.nome)}${c.nome_fantasia?`<br><span class="muted">${esc(c.nome_fantasia)}</span>`:''}</td><td>${c.documento?`${rotuloDocumento(c)} ${esc(formataDocumento(c))}`:'<span class="muted">documento pendente</span>'}</td><td>${esc(c.contato_nome||'')}${c.contato_telefone?`<br><span class="muted">${esc(formataTelefone(c.contato_telefone))}</span>`:''}${c.contato_email?`<br><span class="muted">${esc(c.contato_email)}</span>`:''}</td><td>${esc([c.cidade,c.uf].filter(Boolean).join(' / ')||'')}</td><td class="n">${obrasDeCliente(c.id).length}</td><td>${c.ativo?'Ativo':'Inativo'}</td><td>${btns('clientes',c.id)}</td></tr>`).join(''),undefined,'obras-table clientes-table')}</div>
+ <div class="card"><h3 style="margin-top:0">Obras</h3>${tbl(['Código','Nome','Cliente','Status','Ações'],S.db.obras.map(o=>`<tr><td>${esc(o.codigo||'')}</td><td>${esc(o.nome)}</td><td>${clienteCell(o)||esc(o.cliente||'')}</td><td>${esc(o.status)}</td><td>${btns('obras',o.id)}</td></tr>`).join(''),undefined,'obras-table')}</div>`;}
 
 
 /* ---------- Plano Mestre da Obra / EAP ---------- */
@@ -1149,7 +1258,7 @@ function diaryRows(){return diaryAll().filter(x=>x.obra_id===S.obra).sort((a,b)=
 const DWX=['Sol','Nublado','Chuva','Impraticável'],DTURNOS=[['manha','Manhã'],['tarde','Tarde'],['noite','Noite']],DWD=['D','S','T','Q','Q','S','S'],DWN=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'];
 const dayOf=d=>d?new Date(d+'T12:00:00').getDay():-1,diaryAddDays=(s0,n)=>{const d=new Date((s0||today())+'T12:00:00');d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
 function diaryNorm(r){if(r.turnos)return r;const tm=String(r.tempo||'').split(',')[0].trim(),ts=String(r.turno||'').split(',').map(x=>x.trim()),t={};DTURNOS.forEach(([k,l])=>t[k]={tempo:ts.includes(l)?tm:'',efetivo:''});return{...r,turnos:t,termino_previsto:r.termino_previsto||(/^\d{4}-/.test(r.prazo_obra||'')?r.prazo_obra:''),prazo_obra:/^\d{4}-/.test(r.prazo_obra||'')?'':(r.prazo_obra||'')}}
-function diaryBlank(){const rows=diaryRows(),l=rows[0]||{},ob=O()||{};return{id:'',obra_id:S.obra,numero:String(rows.length+1).padStart(3,'0'),obra_nome:ob.nome||'',cliente:l.cliente||ob.cliente||'',inicio_obra:l.inicio_obra||'',termino_previsto:l.termino_previsto||'',prazo_obra:l.prazo_obra||'',responsavel_tecnico:l.responsavel_tecnico||'',responsavel:localStorage.getItem('ado_diario_responsavel')||l.responsavel||'',data:today(),turnos:{manha:{tempo:'Sol',efetivo:''},tarde:{tempo:'Sol',efetivo:''},noite:{tempo:'',efetivo:''}},tarefas:[{}],ocorrencias:[],observacoes_gerais:'',fotos:[]}}
+function diaryBlank(){const rows=diaryRows(),l=rows[0]||{},ob=O()||{};return{id:'',obra_id:S.obra,numero:String(rows.length+1).padStart(3,'0'),obra_nome:ob.nome||'',cliente:l.cliente||clienteDe(ob)?.nome||ob.cliente||'',inicio_obra:l.inicio_obra||'',termino_previsto:l.termino_previsto||'',prazo_obra:l.prazo_obra||'',responsavel_tecnico:l.responsavel_tecnico||'',responsavel:localStorage.getItem('ado_diario_responsavel')||l.responsavel||'',data:today(),turnos:{manha:{tempo:'Sol',efetivo:''},tarde:{tempo:'Sol',efetivo:''},noite:{tempo:'',efetivo:''}},tarefas:[{}],ocorrencias:[],observacoes_gerais:'',fotos:[]}}
 function diaryDraft(){return diaryNorm(S.diaryDraft&&S.diaryDraft.obra_id===S.obra?S.diaryDraft:diaryBlank())}
 function diaryRedraw(d,top){const y=top===0?0:($('#view')?.scrollTop||0);S.diaryDraft=d;render();if($('#view'))$('#view').scrollTop=y}
 function diaryWeekday(){const k=dayOf($('#dData')?.value);$$('.dwd').forEach((e,i)=>e.classList.toggle('on',i===k));if($('#dDow'))$('#dDow').textContent=k>=0?DWN[k].toUpperCase():''}
@@ -1312,6 +1421,7 @@ function render(){
   const pmFilter=$('#pmFilter');if(pmFilter)pmFilter.onchange=e=>{S.pmFilter=e.target.value;render()};
   if(S.tab==='planoMestre'){pmBindDragDrop();pmxAfter()}
   const q=$('#q');if(q)q.oninput=e=>{S.q=e.target.value;const p=e.target.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(p,p)};
+  const cq=$('#clienteQ');if(cq)cq.oninput=e=>{S.clienteQ=e.target.value;const p=e.target.selectionStart;render();const n=$('#clienteQ');n.focus();n.setSelectionRange(p,p)};
   const pe=$('#period');if(pe)pe.onchange=e=>{S.period=e.target.value;render()};
   document.querySelectorAll('[data-agf]').forEach(e=>e.onchange=ev=>{AG()[e.dataset.agf]=ev.target.value;render()});
   document.querySelectorAll('[data-ccf]').forEach(e=>e.onchange=ev=>{CC()[e.dataset.ccf]=ev.target.value;render()});
@@ -1438,7 +1548,9 @@ const A={
  collapse:()=>$('#shell').classList.toggle('drawer-collapsed'),
  menu:()=>$('#drawer').classList.toggle('open'),
  new:(_,b)=>openForm(b.dataset.t),edit:(id,b)=>openForm(b.dataset.t,id),
- del:async(id,b)=>{if(!confirm('Excluir este registro?'))return;await del(b.dataset.t,id);if(b.dataset.t==='obras'){S.obra=S.db.obras[0]?.id||''}render()},
+ del:async(id,b)=>{/* Clientes v2.3.0 — pré-checagem antes de confirmar: cliente com obras não pode ser excluído (sem cascata). */
+   if(b.dataset.t==='clientes'){const n=obrasDeCliente(id).length;if(n){alert(`Este cliente tem ${n} obra(s) vinculada(s) e não pode ser excluído. Transfira as obras para outro cliente ou exclua as obras primeiro.`);return;}}
+   if(!confirm('Excluir este registro?'))return;await del(b.dataset.t,id);if(b.dataset.t==='obras'){S.obra=S.db.obras[0]?.id||''}render()},
  newObra:()=>openForm('obras'),editObra:()=>O()?openForm('obras',S.obra):openForm('obras'),
  csv:(_,b)=>csv(b.dataset.t),
  cols:()=>{const c=S.cols;openModal('Colunas visíveis',`<div class="fg">${[['dim','Largura/Altura'],['fem','Módulo FEM'],['fab','Módulo Fabricação'],['inst','Módulo Instalação']].map(([k,l])=>`<label style="font-size:13px;color:var(--txt)"><input type="checkbox" id="c_${k}" ${c[k]?'checked':''} style="width:auto"> ${l}</label>`).join('')}</div>`,async()=>{['dim','fem','fab','inst'].forEach(k=>S.cols[k]=$('#c_'+k).checked)})},
@@ -1497,7 +1609,16 @@ const A={
  pmToday:()=>pmxCenterToday(true),
  pmReorder:async(sourceId,targetId)=>pmReorderTasks(sourceId,targetId),
  exp:()=>dl('Banco_Obras.json',JSON.stringify(S.db,null,1)),
- imp:()=>{const f=$('#impf');f.onchange=async()=>{try{const o=JSON.parse(await f.files[0].text());for(const t of T)for(const r of(o[t]||[]))await save(t,r);render();alert('Importado.')}catch(e){alert('Falha: '+e.message)}};f.click()}
+ imp:()=>{const f=$('#impf');f.onchange=async()=>{try{const o=JSON.parse(await f.files[0].text());const erros=[];
+   for(const t of T)for(const r of(o[t]||[])){
+     /* Clientes v2.3.0 (D8): a importação JSON valida clientes pela mesma regra
+        do formulário — documento inválido ou duplicado é rejeitado e listado,
+        sem interromper os demais registros. Documento ausente é aceito aqui
+        (restauração de registros migrados, D6). */
+     if(t==='clientes'){const c={...r};try{clientePre(c,{importacao:true});}catch(e){erros.push(`Cliente "${r.nome||r.id||'?'}": ${e.message}`);continue;}await save(t,c);continue;}
+     await save(t,r);
+   }
+   render();alert(erros.length?`Importado. ${erros.length} cliente(s) rejeitado(s) na validação:\n${erros.join('\n')}`:'Importado.');}catch(e){alert('Falha: '+e.message)}};f.click()}
 };
 
 document.addEventListener('change',async e=>{
@@ -1507,6 +1628,19 @@ document.addEventListener('change',async e=>{
   if(e.target?.id==='dObra'){const sel=$('#obraSel');S.diaryDraft=null;sel.value=e.target.value;sel.dispatchEvent(new Event('change'))}
   if(e.target?.id==='diaryImportFile'){try{const j=JSON.parse(await e.target.files[0].text()),arr=Array.isArray(j)?j:(j.diarios||[j]);let n=0,pend=0;for(const r0 of arr){if(!r0||typeof r0!=='object')continue;const r=diaryNorm({...r0,id:r0.id||uid(),obra_id:r0.obra_id||S.obra});if(diaryRemote()){try{await diaryUpsertRemote(r);diaryLocalRemove(r.id)}catch{diaryLocalSet(r);pend++}}else diaryLocalSet(r);n++}e.target.value='';render();alert(n+' diário(s) importado(s).'+(diaryRemote()?' '+(n-pend)+' enviado(s) ao Supabase'+(pend?'; '+pend+' ficaram pendentes neste navegador.':'.'):''))}catch(err){alert('Arquivo inválido: '+err.message)}}
   if(e.target?.dataset&&'agg' in e.target.dataset)localStorage.setItem('ado_ag_google',e.target.checked?'1':'0');
+});
+/* Clientes v2.3.0 — máscaras de documento/CEP/telefone e busca no select de
+   cliente do formulário de obra. O tipo do documento (CNPJ/CPF) decide a
+   máscara; ao trocar o tipo, o campo é reformatado. */
+document.addEventListener('input',e=>{
+  const t=e.target;if(!t?.dataset)return;
+  if(t.dataset.mask==='documento'){const tipo=$('#f_tipo_documento')?.value||'cnpj';t.value=formataDocumento({tipo_documento:tipo,documento:somenteDigitos(t.value)});}
+  else if(t.dataset.mask==='cep')t.value=formataCEP(t.value);
+  else if(t.dataset.mask==='telefone')t.value=formataTelefone(t.value);
+  if(t.dataset.filterFor){const sel=document.getElementById(t.dataset.filterFor);if(sel){const q=t.value.trim().toLowerCase();[...sel.options].forEach(o=>{o.hidden=o.value!==''&&o.value!=='__novo__'&&!!q&&!o.text.toLowerCase().includes(q);});}}
+});
+document.addEventListener('change',e=>{
+  if(e.target?.id==='f_tipo_documento'){const doc=$('#f_documento');if(doc&&doc.value)doc.value=formataDocumento({tipo_documento:e.target.value,documento:somenteDigitos(doc.value)});}
 });
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]');if(!b)return;try{if(!await ADOAccess.guard(b.dataset.a,b.dataset.id,b))return;await A[b.dataset.a]?.(b.dataset.id,b)}catch(err){alert('Erro: '+err.message)}});
 ADOAccess.start().catch(e=>ADOAccess.showLogin(e.message));

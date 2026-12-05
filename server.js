@@ -17,12 +17,13 @@ const DATA = path.resolve(process.env.ADO_DATA_DIR || path.join(ROOT, ".data"));
 
 /*
  * ADO — Núcleo consolidado
- * Somente as 10 tabelas que já existem no Supabase atual.
+ * Somente as 11 tabelas que já existem no Supabase atual.
  * As tabelas de módulos futuros serão adicionadas quando os módulos
  * forem implementados, evitando dependências prematuras.
  */
 const TABLES = [
   "obras",
+  "clientes",
   "colaboradores",
   "itens_producao",
   "recebimentos",

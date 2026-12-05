@@ -1,10 +1,11 @@
 /* Auth uses Supabase; browser permissions are presentation, RLS is enforcement. */
 window.ADOAccess = (() => {
   const modules = {dashboard:'Painel Geral',producao:'Produção e Instalação',liberacao:'Avanço de Liberação',graficos:'Gráficos e Relatórios',medicoes:'Boletim de Medição',recebimento:'Recebimento de Materiais',custos:'Centro de Custos',pagamento:'Pagamento de Produção',colaboradores:'Colaboradores',agenda:'Agenda de Obras',diarioObra:'Diário de Obra',planoMestre:'Plano Mestre da Obra',config:'Configurações'};
-  const historyTables={obras:'Obras',colaboradores:'Colaboradores',centros_custo:'Centros de custo',itens_producao:'Itens de produção',lancamentos_instalacao:'Instalações',recebimentos:'Recebimentos',medicoes:'Medições',medicao_itens:'Itens da medição',lancamentos_cc:'Lançamentos de custos',pagamentos_producao:'Pagamentos de produção',pagamentos_pagos:'Valores pagos',agenda_eventos:'Agenda de Obras',diario_obra:'Diário de Obra',eap_tarefas:'Plano Mestre da Obra'};
+  const historyTables={obras:'Obras',clientes:'Clientes',colaboradores:'Colaboradores',centros_custo:'Centros de custo',itens_producao:'Itens de produção',lancamentos_instalacao:'Instalações',recebimentos:'Recebimentos',medicoes:'Medições',medicao_itens:'Itens da medição',lancamentos_cc:'Lançamentos de custos',pagamentos_producao:'Pagamentos de produção',pagamentos_pagos:'Valores pagos',agenda_eventos:'Agenda de Obras',diario_obra:'Diário de Obra',eap_tarefas:'Plano Mestre da Obra'};
   const historyActions={delete:'Registros excluídos',update:'Registro atualizado',insert:'Registro criado',create_user:'Usuário criado',update_user:'Permissões atualizadas',login:'Entrada no painel','Registros excluídos':'Registros excluídos','Permissões atualizadas':'Permissões atualizadas','Usuário criado':'Usuário criado'};
-  const reads = {obras:Object.keys(modules),itens_producao:['dashboard','producao','liberacao','graficos','medicoes','pagamento'],lancamentos_instalacao:['dashboard','producao','liberacao','graficos','medicoes','pagamento'],colaboradores:['colaboradores','pagamento','custos','diarioObra'],centros_custo:['custos','pagamento','graficos'],lancamentos_cc:['custos','pagamento','graficos'],custos_previsto:['custos','graficos'],recebimentos:['recebimento','dashboard','graficos'],medicoes:['medicoes','dashboard','graficos'],medicao_itens:['medicoes','dashboard','graficos'],pagamentos_producao:['pagamento','custos','graficos'],pagamentos_pagos:['pagamento','graficos'],agenda_eventos:['agenda'],diario_obra:['diarioObra'],eap_tarefas:['planoMestre']};
-  const writes = {obras:['config'],itens_producao:['producao','liberacao'],lancamentos_instalacao:['producao','liberacao'],colaboradores:['colaboradores','pagamento'],centros_custo:['custos'],lancamentos_cc:['custos','pagamento'],custos_previsto:['custos'],recebimentos:['recebimento'],medicoes:['medicoes'],medicao_itens:['medicoes'],pagamentos_producao:['pagamento'],pagamentos_pagos:['pagamento'],agenda_eventos:['agenda'],diario_obra:['diarioObra'],eap_tarefas:['planoMestre']};
+  /* Clientes v2.3.0: leitura espelha obras (o nome do cliente é exibido em todas as telas, resolvido por lookup via clienteDe()); escrita só com a aba Configurações. */
+  const reads = {obras:Object.keys(modules),clientes:Object.keys(modules),itens_producao:['dashboard','producao','liberacao','graficos','medicoes','pagamento'],lancamentos_instalacao:['dashboard','producao','liberacao','graficos','medicoes','pagamento'],colaboradores:['colaboradores','pagamento','custos','diarioObra'],centros_custo:['custos','pagamento','graficos'],lancamentos_cc:['custos','pagamento','graficos'],custos_previsto:['custos','graficos'],recebimentos:['recebimento','dashboard','graficos'],medicoes:['medicoes','dashboard','graficos'],medicao_itens:['medicoes','dashboard','graficos'],pagamentos_producao:['pagamento','custos','graficos'],pagamentos_pagos:['pagamento','graficos'],agenda_eventos:['agenda'],diario_obra:['diarioObra'],eap_tarefas:['planoMestre']};
+  const writes = {obras:['config'],clientes:['config'],itens_producao:['producao','liberacao'],lancamentos_instalacao:['producao','liberacao'],colaboradores:['colaboradores','pagamento'],centros_custo:['custos'],lancamentos_cc:['custos','pagamento'],custos_previsto:['custos'],recebimentos:['recebimento'],medicoes:['medicoes'],medicao_itens:['medicoes'],pagamentos_producao:['pagamento'],pagamentos_pagos:['pagamento'],agenda_eventos:['agenda'],diario_obra:['diarioObra'],eap_tarefas:['planoMestre']};
   const readActions = new Set(['indRefresh','collapse','menu','csv','cols','print','pgprint','ccsub','ccdim','ccclear','pgsub','pgmes','pgclear','agvis','agmes','medselect','medprev','mednext','pmScaleSet','pmToggle','pmExpandAll','pmCollapseAll','pmDetails','pmToday','pmView','pmExport','pmPrintTasks','pmPrintGantt','diaryList','diaryNewView','diaryLoad','diaryPrint','diaryPdf','diaryExport','weatherFetch','googleCalendarExport','googleCalendarHelp','exp','lclose','diaryCloseCamera']);
   let user = null, profile = null, settingsUntil = 0, selection = new Map(), currentScope = '', adminTab='users', openedAdmin=false;
   const role = () => ['admin','administrador'].includes(profile?.perfil)?'administrador':profile?.perfil;
@@ -54,6 +55,16 @@ window.ADOAccess = (() => {
   }
   async function remove(table,ids,{confirm=true}={}){
     assertWrite(table);ids=[...new Set(ids)];if(!ids.length)return false;
+    /* Clientes v2.3.0 — rede de segurança: excluir cliente com obras vinculadas é
+       bloqueado aqui também, para qualquer caminho que chame remove() direto
+       (exclusão em massa, Diário, Plano Mestre). O FK on delete restrict no
+       banco é a última barreira; a interface avisa antes, com a contagem. */
+    if(table==='clientes'&&typeof S!=='undefined'&&Array.isArray(S.db?.obras)){
+      for(const id of ids){
+        const n=S.db.obras.filter(o=>o.cliente_id===id).length;
+        if(n){const c=(S.db.clientes||[]).find(x=>x.id===id);throw new Error(`O cliente "${c?.nome||id}" tem ${n} obra(s) vinculada(s) e não pode ser excluído. Transfira as obras para outro cliente ou exclua as obras primeiro.`);}
+      }
+    }
     const message=`Excluir ${ids.length} registro(s)? Essa ação não pode ser desfeita pelo painel.`;
     if(confirm&&!window.confirm(message))return false;
     let result;
