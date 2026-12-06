@@ -533,7 +533,7 @@ td{border-color:rgba(119,158,187,.18)}
     <button class="drawer-btn" id="btnConfig" data-a="tab" data-id="config" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></svg><span>Configurações</span></button>
   </nav>
   <div class="drawer-bottom">
-    <div class="version">Versão 2.5.4 • Painel de Indicadores</div>
+    <div class="version">Versão 2.5.5 • Painel de Indicadores</div>
     <div class="status-box"><div class="status-row"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg><span id="tSb">Verificando...</span><b id="dSb"></b></div></div>
   </div>
 </aside>
@@ -1041,7 +1041,8 @@ function chooseMeasurementLogo(){const input=document.createElement('input');inp
 function vRecebimento(){const rs=rows('recebimentos');
   return `<div class="grid">${kpi('Registros',rs.length)}${kpi('Recebidos',rs.filter(x=>x.status==='Recebido').length)}${kpi('Pendentes',rs.filter(x=>x.status!=='Recebido').length)}</div><div class="card"><div class="tb"><button class="ok" data-a="new" data-t="recebimentos">+ Novo recebimento</button><button class="sec2" data-a="csv" data-t="recebimentos">Exportar CSV</button></div>${tbl(['Data','Lista Corte','NF','Classe','Código/Ref','Descrição','Qtd Prev.','Qtd Rec.','Status','Ações'],rs.map(x=>`<tr><td>${esc(x.data_recebimento||'')}</td><td>${esc(x.lista_corte)}</td><td>${esc(x.nota_fiscal)}</td><td>${esc(x.classe)}</td><td>${esc(x.codigo_cor)}</td><td>${esc(x.descricao)}</td><td class="n">${fmt(x.quantidade_prevista)}</td><td class="n">${fmt(x.quantidade_recebida)}</td><td>${esc(x.status)}</td><td>${btns('recebimentos',x.id)}</td></tr>`).join(''))}</div>`;}
 async function ccSetPrev(k,v){const[ob,ccId]=k.split('|'),byId=ccId&&ccId!=='sem',nome=byId?(S.db.centros_custo||[]).find(c=>c.id===ccId)?.nome||'':null,cur=S.db.custos_previsto.find(x=>x.obra_id===ob&&(byId?(x.centro_custo_id===ccId||(x.centro_custo_id==null&&x.categoria===nome)):(x.centro_custo_id==null&&!x.categoria))),o=cur?{...cur}:{id:uid(),obra_id:ob,centro_custo_id:byId?ccId:null,categoria:nome};o.valor_previsto=num(String(v).replace(',','.'));try{await save('custos_previsto',o);render()}catch(e){alert('Falha: '+e.message)}}
-const CC=()=>S.cc??={sub:'geral',o:'',e:'',m:'',d1:'',d2:'',dim:'categoria',s:'',q:'',cat:null};
+const mesAtual=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')};
+const CC=()=>S.cc??={sub:'geral',o:S.obra||'',e:'',m:mesAtual(),d1:'',d2:'',dim:'categoria',s:'',q:'',cat:null};
 const ccEmp=x=>S.db.colaboradores.find(c=>c.id===x.colaborador_id)?.empresa||x.fornecedor||'Sem empresa',ccPal=['#2563eb','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#ec4899','#84cc16','#64748b'];
 function ccRows(){const c=CC();return S.db.lancamentos_cc.filter(x=>(!c.o||x.obra_id===c.o)&&(!c.e||ccEmp(x)===c.e)&&(!c.m||String(x.data_lancamento||'').slice(0,7)===c.m)&&(!c.d1||String(x.data_lancamento||'')>=c.d1)&&(!c.d2||String(x.data_lancamento||'')<=c.d2)&&(!c.s||ccStatus(x)===c.s)&&(!c.q||[x.descricao,x.documento,x.fornecedor].join(' ').toLowerCase().includes(c.q.toLowerCase()))&&ccChartOk(x));}
 /* M4 — filtro aplicado ao clicar numa fatia/barra do gráfico (dim = categoria,
