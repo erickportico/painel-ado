@@ -585,7 +585,7 @@ const clientePre=(o,opts={})=>{
   o.tipo_documento=o.tipo_documento==='cpf'?'cpf':'cnpj';
   o.documento=somenteDigitos(o.documento)||null;
   o.cep=somenteDigitos(o.cep)||null;o.contato_telefone=somenteDigitos(o.contato_telefone)||null;
-  for(const k of['contato_nome','endereco','bairro','cidade','observacoes'])o[k]=String(o[k]??'').trim()||null;
+  for(const k of['contato_nome','contato_email','endereco','bairro','cidade','observacoes'])o[k]=String(o[k]??'').trim()||null;
   o.uf=String(o.uf??'').trim().toUpperCase()||null;o.ativo=o.ativo!==false;
   if(!['condominio','empresa','orgao_publico','outro'].includes(o.tipo))o.tipo='condominio';
   if(!o.nome)throw new Error('Informe o nome do cliente (razão social).');
