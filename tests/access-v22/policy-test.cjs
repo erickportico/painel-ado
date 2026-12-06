@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path'),assert=require('node:assert/strict')
 const {PGlite}=require(process.env.ADO_TEST_PGLITE || '@electric-sql/pglite');
 const db=new PGlite();
 const ids={admin:'2855897f-fa4c-4765-ada3-fb0416439279',otherAdmin:'00000000-0000-4000-8000-000000000002',user:'00000000-0000-4000-8000-000000000003',visitor:'00000000-0000-4000-8000-000000000004',obra:'00000000-0000-4000-8000-000000000005',item:'00000000-0000-4000-8000-000000000006'};
-const tables=['obras','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','taxas_pagamento','pagamentos_historico','agenda_eventos','custos_previsto','eap_tarefas','diario_obra','clientes'];
+const tables=['obras','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','taxas_pagamento','pagamentos_historico','tipos_servico','agenda_eventos','custos_previsto','eap_tarefas','diario_obra','clientes'];
 async function actor(role,id){await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.query("select set_config('request.jwt.claim.role',$1,false)",[role]);await db.exec('set role '+role);}
 async function denied(sql,params=[]){let error;try{await db.query(sql,params);}catch(e){error=e;}assert.ok(error,'A operação deveria ser negada: '+sql);return error.message;}
 (async()=>{
@@ -79,6 +79,10 @@ async function denied(sql,params=[]){let error;try{await db.query(sql,params);}c
  await actor('authenticated',ids.admin);await db.query('insert into taxas_pagamento values($1,$2)',['00000000-0000-4000-8000-000000000060',ids.obra]);
  await actor('authenticated',ids.visitor);await denied('insert into pagamentos_historico values($1,$2)',['00000000-0000-4000-8000-000000000061',ids.obra]);
  await actor('authenticated',ids.admin);await db.query('insert into pagamentos_historico values($1,$2)',['00000000-0000-4000-8000-000000000061',ids.obra]);
+ // Serviços v2.5.0: tipos_servico — escrita só com a aba 'pagamento'.
+ await actor('authenticated',ids.visitor);await denied('insert into tipos_servico values($1,$2)',['00000000-0000-4000-8000-000000000062',ids.obra]);
+ await actor('authenticated',ids.user);await denied('insert into tipos_servico values($1,$2)',['00000000-0000-4000-8000-000000000062',ids.obra]);
+ await actor('authenticated',ids.admin);await db.query('insert into tipos_servico values($1,$2)',['00000000-0000-4000-8000-000000000062',ids.obra]);
  await actor('authenticated',ids.user); // volta ao ator que o trecho original assume
  await denied('select public.handle_new_user()');
  assert.equal((await db.query('select * from agenda_eventos')).rows.length,0);assert.equal((await db.query('select * from painel_perfis')).rows.length,1);
