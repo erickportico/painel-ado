@@ -15,8 +15,8 @@ const {round2,clampStage,stagePct,validateItem,unit,areaT}=ctx.__h;
 // --- v2.4.0: helpers Custos/Pagamento (M1-M12)
 const m240=html.match(/\/\* v240-helpers-start \*\/[\s\S]*?\/\* v240-helpers-end \*\//);
 assert.ok(m240,'helpers v2.4.0 nao encontrados no painel_ado.html');
-vm.runInContext(`S={db:{centros_custo:[],taxas_pagamento:[],pagamentos_historico:[],pagamentos_pagos:[]}};launches=()=>[];arr=v=>Array.isArray(v)?v:[];today=()=>'2026-12-05';\n`+m240[0]+`\n globalThis.__v={ccCategoriaDe,ccStatusDe,custoGerado,splitPgPesos,splitPg,taxaEfetivaDe,pgPagoTotalDe,validaBaixa,installedM2De,installedM2NaDataDe,validaM2De,parsePesos,normTxt,cargoKindDe,pgColabsDe,validaPercentuais,pgValDe};`,ctx);
-const {ccCategoriaDe,ccStatusDe,custoGerado,splitPgPesos,taxaEfetivaDe,pgPagoTotalDe,validaBaixa,installedM2De,installedM2NaDataDe,validaM2De,parsePesos,normTxt,cargoKindDe,pgColabsDe,validaPercentuais,pgValDe}=ctx.__v;
+vm.runInContext(`S={db:{centros_custo:[],taxas_pagamento:[],pagamentos_historico:[],pagamentos_pagos:[]}};launches=()=>[];arr=v=>Array.isArray(v)?v:[];today=()=>'2026-12-05';\n`+m240[0]+`\n globalThis.__v={ccCategoriaDe,ccStatusDe,custoGerado,splitPgPesos,splitPg,taxaEfetivaDe,pgPagoTotalDe,validaBaixa,installedM2De,installedM2NaDataDe,validaM2De,parsePesos,normTxt,cargoKindDe,pgColabsDe,validaPercentuais,pgValDe,percentuaisDeTaxas};`,ctx);
+const {ccCategoriaDe,ccStatusDe,custoGerado,splitPgPesos,taxaEfetivaDe,pgPagoTotalDe,validaBaixa,installedM2De,installedM2NaDataDe,validaM2De,parsePesos,normTxt,cargoKindDe,pgColabsDe,validaPercentuais,pgValDe,percentuaisDeTaxas}=ctx.__v;
 const splitPgV=ctx.__v.splitPg; // splitPg local (B8) já existe neste arquivo
 let pass=0; const ok=(name,fn)=>{try{fn();pass++;console.log('PASS',name);}catch(e){console.log('FAIL',name,'->',e.message);process.exitCode=1;}};
 const throws=(name,fn,pat)=>ok(name,()=>{assert.throws(fn,pat);});
@@ -183,7 +183,7 @@ ok("clientes em historyTables (ado-access.js)",()=>assert.ok(accessJs.includes("
 ok('vConfig tem secao Clientes com tabela clientes-table',()=>assert.ok(html.includes('>Clientes<')&&html.includes('clientes-table')));
 ok('FORMS registra clientes com clientePre',()=>assert.ok(html.includes("clientes:['Cliente',F.cliente,clientePre]")));
 ok('Formulario de obra usa select de cliente com + Novo cliente',()=>assert.ok(html.includes("clienteOptions(row?.cliente_id)")&&html.includes("'+ Novo cliente'")));
-ok('Versao 2.5.0 no painel e no package.json',()=>{assert.ok(html.includes('Versão 2.5.0'));assert.equal(JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'..','package.json'),'utf8')).version,'2.5.0');});
+ok('Versao 2.5.1 no painel e no package.json',()=>{assert.ok(html.includes('Versão 2.5.1'));assert.equal(JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'..','package.json'),'utf8')).version,'2.5.1');});
 ok('Migracao 001_clientes.sql existe com seed Jardins + restrict',()=>{const mig=fs.readFileSync(require('node:path').join(__dirname,'..','supabase/migrations/001_clientes.sql'),'utf8');assert.ok(mig.includes('48211040000109')&&mig.includes('on delete restrict')&&mig.includes('clientes_documento_unique')&&mig.includes('Jardins Medical - P09125')&&mig.includes('documento pendente'));});
 ok('Migracao 003 adiciona colunas que o formulario de clientes envia',()=>{const mig=fs.readFileSync(require('node:path').join(__dirname,'..','supabase/migrations/003_clientes_colunas.sql'),'utf8');for(const c of['nome_fantasia','tipo_documento','contato_nome','contato_telefone','contato_email','bairro','criado_em','atualizado_em'])assert.ok(mig.includes('add column if not exists '+c),c);});
 ok('Migracao 004 alinha clientes.tipo aos valores do painel',()=>{const mig=fs.readFileSync(require('node:path').join(__dirname,'..','supabase/migrations/004_clientes_tipo.sql'),'utf8');assert.ok(mig.includes("check (tipo in ('condominio', 'empresa', 'orgao_publico', 'outro'))")&&mig.includes("when tipo = 'PJ' then 'empresa'"));});
@@ -282,6 +282,9 @@ ok('v2.5.0 lista Ajudantes so tem ajudante ativo',()=>assert.deepEqual(pgColabsD
 ok('v2.5.0 outros cargos fora das duas listas',()=>{const ids=[...pgColabsDe(colabs,'prof',[]),...pgColabsDe(colabs,'ajud',[])].map(c=>c.id);assert.ok(!ids.includes('x1')&&!ids.includes('x2')&&!ids.includes('p3'));});
 ok('v2.5.0 ID ja selecionado preservado mesmo com cargo divergente/inativo',()=>{assert.ok(pgColabsDe(colabs,'prof',['a1']).map(c=>c.id).includes('a1'));assert.ok(pgColabsDe(colabs,'ajud',['p3']).map(c=>c.id).includes('p3'));});
 // Proporção 70/30: total = 10 m² x (6+4) = 100 -> 70/30
+ok('v2.5.1 percentuaisDeTaxas puxa 80/20 de 4 e 1',()=>assert.deepEqual(percentuaisDeTaxas(4,1),{pp:80,pa:20}));
+ok('v2.5.1 percentuaisDeTaxas 6 e 4 = 60/40 e total zero = null',()=>{assert.deepEqual(percentuaisDeTaxas(6,4),{pp:60,pa:40});assert.equal(percentuaisDeTaxas(0,0),null);});
+ok('v2.5.1 formularios ligam percentuais automaticos',()=>{assert.ok(html.includes("bindPercentuaisAuto('#f_taxa_prof'"));assert.ok(html.includes("bindPercentuaisAuto('#f_tp'"));});
 ok('v2.5.0 pgValDe proporcao 70/30',()=>assert.equal(JSON.stringify(pgValDe({instalacao_m2:10,taxa_prof:6,taxa_ajud:4,percentual_prof:70,percentual_ajud:30})),JSON.stringify({p:70,a:30})));
 ok('v2.5.0 pgValDe proporcao fecha centavos (ajudante fica com o resto)',()=>{const v=pgValDe({instalacao_m2:3.33,taxa_prof:6,taxa_ajud:4,percentual_prof:70,percentual_ajud:30});assert.equal(round2(v.p+v.a),33.3);assert.equal(v.p,23.31);assert.equal(v.a,9.99);});
 ok('v2.5.0 pgValDe sem percentuais mantem calculo legado',()=>assert.equal(JSON.stringify(pgValDe({instalacao_m2:10,taxa_prof:6,taxa_ajud:4})),JSON.stringify({p:60,a:40})));
