@@ -532,7 +532,7 @@ td{border-color:rgba(119,158,187,.18)}
     <button class="drawer-btn" id="btnConfig" data-a="tab" data-id="config" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></svg><span>Configurações</span></button>
   </nav>
   <div class="drawer-bottom">
-    <div class="version">Versão 2.4.0 • Painel de Indicadores</div>
+    <div class="version">Versão 2.5.0 • Painel de Indicadores</div>
     <div class="status-box"><div class="status-row"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg><span id="tSb">Verificando...</span><b id="dSb"></b></div></div>
   </div>
 </aside>
@@ -699,13 +699,45 @@ const parsePesos=(texto,ids)=>{
   });
   return out;
 };
+/* v2.5.0 — Serviços: filtro de colaboradores por cargo no lançamento.
+   Profissionais = cargo profissional/montador; Ajudantes = cargo ajudante
+   (sem acento/caixa). Outros cargos ficam fora das duas listas. IDs já
+   selecionados são preservados mesmo se o cargo divergir ou estiver inativo,
+   para não perder seleção ao editar lançamento antigo. */
+const normTxt=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+const cargoKindDe=c=>{const n=normTxt(c?.cargo);if(n.includes('ajudante'))return 'ajud';if(n.includes('profissional')||n.includes('montador'))return 'prof';return null;};
+const pgColabsDe=(lista,kind,selecionados)=>{const sel=arr(selecionados);return (lista||[]).filter(c=>sel.includes(c.id)||(c.ativo!==false&&cargoKindDe(c)===kind));};
+/* v2.5.0 — proporção profissional/ajudante: ambos vazios (cálculo legado por
+   taxa separada) ou somando 100. Qualquer outra combinação bloqueia. */
+const validaPercentuais=(pp,pa)=>{
+  const vp=pp==null||pp==='',va=pa==null||pa==='';
+  if(vp&&va)return true;
+  if(vp||va)throw new Error('Informe os dois percentuais (profissional e ajudante) ou deixe os dois vazios.');
+  const a=num(pp),b=num(pa);
+  if(a<0||a>100||b<0||b>100)throw new Error('Os percentuais precisam estar entre 0 e 100.');
+  if(Math.abs(a+b-100)>0.001)throw new Error(`Os percentuais somam ${round2(a+b)}% e precisam somar 100% (ex.: 70/30) ou ficar vazios.`);
+  return true;
+};
+/* v2.5.0 — valor do lançamento: com percentuais somando 100, o total é
+   m² × (taxa_prof + taxa_ajud) dividido pela proporção (ajudante fica com o
+   resto, fechando os centavos). Sem percentuais, cálculo atual intacto. */
+const pgValDe=x=>{
+  const pp=x?.percentual_prof,pa=x?.percentual_ajud;
+  if(pp!=null&&pp!==''&&pa!=null&&pa!==''&&Math.abs(num(pp)+num(pa)-100)<=0.001){
+    const total=round2(num(x.instalacao_m2)*(num(x.taxa_prof)+num(x.taxa_ajud))),p=round2(total*num(pp)/100);
+    return{p,a:round2(total-p)};
+  }
+  return{p:round2(num(x.instalacao_m2)*num(x.taxa_prof)),a:round2(num(x.instalacao_m2)*num(x.taxa_ajud))};
+};
 /* v240-helpers-end */
 const today=()=>new Date().toISOString().slice(0,10),uid=()=>crypto.randomUUID();
 /* v2.4.0 — taxas_pagamento e pagamentos_historico são OPT (opcionais): o painel
    abre mesmo que a migração 002 ainda não tenha sido aplicada (lição da v2.3.0).
    Até a migração ser aplicada, as telas que dependem delas usam os valores
-   padrão (taxa 6/4) e o histórico vazio — sem erro no carregamento. */
-const T=['obras','clientes','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas','taxas_pagamento','pagamentos_historico'];const OPT=['lancamentos_instalacao','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','taxas_pagamento','pagamentos_historico'];
+   padrão (taxa 6/4) e o histórico vazio — sem erro no carregamento.
+   v2.5.0 — tipos_servico também é OPT (migração 005): sem ela, a aba Serviços
+   fica vazia e o lançamento segue sem tipo de serviço. */
+const T=['obras','clientes','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas','taxas_pagamento','pagamentos_historico','tipos_servico'];const OPT=['lancamentos_instalacao','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','taxas_pagamento','pagamentos_historico','tipos_servico'];
 let sb=null;const K=Object.freeze({u:window.ADO_CONFIG?.url||'',k:window.ADO_CONFIG?.publishableKey||''});
 if(K.u&&K.k&&window.supabase)sb=supabase.createClient(K.u,K.k,{auth:{storageKey:'ado-auth-session-v22',persistSession:false,autoRefreshToken:true,detectSessionInUrl:false}});
 const S={db:Object.fromEntries(T.map(t=>[t,[]])),obra:localStorage.getItem('ado_obra')||'',tab:decodeURIComponent(location.hash.slice(1))||((K.u&&K.k)||localStorage.getItem('ado_local')?'dashboard':'config'),sub:'fem',q:'',clienteQ:'',period:'mensal',cols:{dim:true,fem:true,fab:true,inst:true},med:{id:localStorage.getItem('ado_medicao_id')||'',q:''}};
@@ -823,7 +855,9 @@ const F={
  med:()=>[{k:'numero',l:'Número',t:'number',d:Math.max(0,...rows('medicoes').map(m=>num(m.numero)))+1},{k:'data_medicao',l:'Data da medição',t:'date',d:today()},{k:'periodo_inicio',l:'Período inicial para sincronização',t:'date',d:measurementDefaults({numero:Math.max(0,...rows('medicoes').map(m=>num(m.numero)))+1}).start},{k:'periodo_fim',l:'Período final para sincronização',t:'date',d:today()},{k:'consideracoes',l:'Considerações'},{k:'encerrada',l:'Status',t:'select',bool:1,o:[['false','Aberta'],['true','Encerrada']]},{k:'medicao_final',l:'É a medição final?',t:'select',bool:1,o:[['false','Não'],['true','Sim — devolver retenção']]}],
  custo:()=>[{k:'data_lancamento',l:'Data',t:'date',d:today()},{k:'colaborador_id',l:'Colaborador',t:'select',o:[['','—'],...S.db.colaboradores.map(c=>[c.id,c.nome])]},{k:'centro_custo_id',l:'Centro de custo',t:'select',o:[['','—'],...S.db.centros_custo.map(c=>[c.id,c.nome])]},{k:'documento',l:'Documento / NF'},{k:'data_vencimento',l:'Data de vencimento',t:'date'},{k:'status',l:'Status',t:'select',o:[['Lançado','Lançado'],['A pagar','A pagar'],['Pago','Pago']]},{k:'fornecedor',l:'Fornecedor'},{k:'descricao',l:'Descrição'},{k:'valor',l:'Valor',t:'number'}],
  col:[{k:'nome',l:'Nome'},{k:'cargo',l:'Cargo'},{k:'empresa',l:'Empresa'},{k:'regiao',l:'Região'},{k:'ativo',l:'Ativo',t:'select',bool:1,o:[['true','Sim'],['false','Não']]}],
- cc:[{k:'codigo',l:'Código'},{k:'nome',l:'Nome'},{k:'ativo',l:'Ativo',t:'select',bool:1,o:[['true','Sim'],['false','Não']]}]
+ cc:[{k:'codigo',l:'Código'},{k:'nome',l:'Nome'},{k:'ativo',l:'Ativo',t:'select',bool:1,o:[['true','Sim'],['false','Não']]}],
+ /* Serviços v2.5.0: tipo de serviço com taxas, equipe padrão e proporção. */
+ servico:[{k:'nome',l:'Nome do serviço'},{k:'taxa_prof',l:'Taxa profissional (R$/m²)',t:'number',d:6},{k:'taxa_ajud',l:'Taxa ajudante (R$/m²)',t:'number',d:4},{k:'montadores_padrao',l:'Montadores (equipe padrão)',t:'number',d:2},{k:'ajudantes_padrao',l:'Ajudantes (equipe padrão)',t:'number',d:1},{k:'percentual_prof',l:'Percentual profissional (%)',t:'number',d:60},{k:'percentual_ajud',l:'Percentual ajudante (%)',t:'number',d:40},{k:'ativo',l:'Ativo',t:'select',bool:1,o:[['true','Sim'],['false','Não']]}]
 };
 const withObra=o=>{o.obra_id=S.obra};
 const itemPre=o=>{withObra(o);o.qtd_fem??=0;o.qtd_fabricada??=0;o.qtd_instalada??=0;validateItem(o);o.area_unitaria_m2=round2(num(o.largura_m)*num(o.altura_m));o.area_total_m2=round2(o.area_unitaria_m2*num(o.quantidade));o.qtd_fem=clampStage(o,'qtd_fem');o.qtd_fabricada=clampStage(o,'qtd_fabricada');o.qtd_instalada=clampStage(o,'qtd_instalada');};
@@ -846,12 +880,24 @@ const taxaPre=o=>{
   const dup=(S.db.taxas_pagamento||[]).find(t=>t.id!==o.id&&t.colaborador_id===o.colaborador_id&&(t.obra_id||null)===(o.obra_id||null)&&(t.tipologia||null)===(o.tipologia||null)&&t.ativo!==false);
   if(dup)throw new Error('Já existe uma taxa ativa para este colaborador com a mesma obra e tipologia.');
 };
+const servicoPre=o=>{
+  o.nome=String(o.nome??'').trim();
+  if(!o.nome)throw new Error('Informe o nome do serviço.');
+  if(!(num(o.taxa_prof)>=0)||!(num(o.taxa_ajud)>=0))throw new Error('Informe taxas maiores ou iguais a zero.');
+  for(const k of['montadores_padrao','ajudantes_padrao']){const v=num(o[k]);if(!Number.isInteger(v)||v<0)throw new Error('A equipe padrão precisa ser um número inteiro maior ou igual a zero.');o[k]=v;}
+  validaPercentuais(o.percentual_prof,o.percentual_ajud);
+  o.percentual_prof=o.percentual_prof==null||o.percentual_prof===''?null:num(o.percentual_prof);
+  o.percentual_ajud=o.percentual_ajud==null||o.percentual_ajud===''?null:num(o.percentual_ajud);
+  o.ativo=o.ativo!==false;
+  const dup=(S.db.tipos_servico||[]).find(t=>t.id!==o.id&&normTxt(t.nome)===normTxt(o.nome));
+  if(dup)throw new Error('Já existe um tipo de serviço com esse nome.');
+};
 const F_taxa=[{k:'colaborador_id',l:'Colaborador',t:'select',o:[...S.db.colaboradores.map(c=>[c.id,c.nome])]},{k:'obra_id',l:'Obra (vazio = todas)',t:'select',o:[['','Todas as obras'],...S.db.obras.map(o=>[o.id,o.nome])]},{k:'tipologia',l:'Tipologia (vazio = todas)'},{k:'taxa_prof',l:'Taxa profissional (R$/m²)',t:'number'},{k:'taxa_ajud',l:'Taxa ajudante (R$/m²)',t:'number'},{k:'vigencia_inicio',l:'Vigência inicial',t:'date'},{k:'vigencia_fim',l:'Vigência final',t:'date'},{k:'ativo',l:'Ativo',t:'select',bool:1,o:[['true','Sim'],['false','Não']]}];
 const FORMS={itens_producao:['Item de produção',F.item,itemPre],recebimentos:['Recebimento',F.rec,recPre],medicoes:['Medição',F.med,withObra],lancamentos_cc:['Lançamento',F.custo,custoPre],
- taxas_pagamento:['Taxa de pagamento',()=>F_taxa,taxaPre],colaboradores:['Colaborador',F.col],agenda_eventos:['Compromisso',()=>agFields(),o=>agPre(o)],centros_custo:['Centro de custo',F.cc],obras:['Obra',F.obra,obraPre],clientes:['Cliente',F.cliente,clientePre]};
+ taxas_pagamento:['Taxa de pagamento',()=>F_taxa,taxaPre],tipos_servico:['Tipo de serviço',F.servico,servicoPre],colaboradores:['Colaborador',F.col],agenda_eventos:['Compromisso',()=>agFields(),o=>agPre(o)],centros_custo:['Centro de custo',F.cc],obras:['Obra',F.obra,obraPre],clientes:['Cliente',F.cliente,clientePre]};
 function openForm(t,id,draft){
   if(t==='pagamentos_producao')return pgForm(id);
-  if(t!=='obras'&&t!=='colaboradores'&&t!=='centros_custo'&&t!=='clientes'&&!S.obra)return alert('Cadastre uma obra primeiro.');
+  if(t!=='obras'&&t!=='colaboradores'&&t!=='centros_custo'&&t!=='clientes'&&t!=='tipos_servico'&&!S.obra)return alert('Cadastre uma obra primeiro.');
   const[n,f,pre]=FORMS[t],row=draft||(id?S.db[t].find(x=>x.id===id):null),fields=typeof f==='function'?f(row):f;
   form((row&&S.db[t].some(x=>x.id===row.id)?'Editar ':'Novo ')+n,t,fields,row,pre);
   if(t==='obras')bindObraClienteSelect(id,draft);
@@ -1082,7 +1128,7 @@ function vAgenda(){
 /* ---------- Pagamento de Produção ---------- */
 const PG=()=>S.pg??={sub:'lanc',mes:S.db.pagamentos_producao.map(x=>String(x.data||'').slice(0,7)).filter(Boolean).sort().pop()||today().slice(0,7),c:'',m:'',o:''};
 const nmC=id=>S.db.colaboradores.find(c=>c.id===id)?.nome||'—',arr=v=>Array.isArray(v)?v:[];
-const pgVal=x=>({p:round2(num(x.instalacao_m2)*num(x.taxa_prof)),a:round2(num(x.instalacao_m2)*num(x.taxa_ajud))});
+const pgVal=x=>pgValDe(x);
 function pgRows(){const p=PG();return S.db.pagamentos_producao.filter(x=>String(x.data||'').slice(0,7)===p.mes&&(!p.o||x.obra_id===p.o)&&(!p.m||x.material===p.m)&&(!p.c||arr(x.profissionais).includes(p.c)||arr(x.ajudantes).includes(p.c))).sort((a,b)=>String(a.data).localeCompare(b.data));}
 function pgSum(all){const by={};const add=(id,k,v)=>{(by[id]??={p:0,a:0})[k]+=v};
   /* Reconciliação R$ 1.237,93 (Pagamento) vs R$ 1.237,94 (Centro de Custos):
@@ -1095,18 +1141,29 @@ function pgSum(all){const by={};const add=(id,k,v)=>{(by[id]??={p:0,a:0})[k]+=v}
   const p=PG();Object.keys(by).forEach(id=>{by[id].pago=pgPagoTotal(id,p.mes);by[id].saldo=round2(by[id].p+by[id].a-by[id].pago);});
   if(!all)Object.keys(by).forEach(id=>{if(p.c&&id!==p.c)delete by[id]});return by;}
 function pgForm(id){
-  const x=id?S.db.pagamentos_producao.find(r=>r.id===id):{},cs=S.db.colaboradores.filter(c=>c.ativo!==false),sel=(k,v)=>`<select id="f_${k}" multiple size="6">${cs.map(c=>`<option value="${c.id}" ${arr(v).includes(c.id)?'selected':''}>${esc(c.nome)}</option>`).join('')}</select>`;
+  const x=id?S.db.pagamentos_producao.find(r=>r.id===id):{};
+  /* v2.5.0 — listas filtradas pelo cargo (profissional/montador × ajudante);
+     IDs já selecionados permanecem mesmo com cargo divergente. */
+  const csP=pgColabsDe(S.db.colaboradores,'prof',x.profissionais),csA=pgColabsDe(S.db.colaboradores,'ajud',x.ajudantes);
+  const sel=(k,v,cs)=>`<select id="f_${k}" multiple size="6">${cs.map(c=>`<option value="${c.id}" ${arr(v).includes(c.id)?'selected':''}>${esc(c.nome)}</option>`).join('')}</select>`;
+  const servs=(S.db.tipos_servico||[]).filter(t=>t.ativo!==false||t.id===x.tipo_servico_id);
   const it=items(),f=(k,l,t,v,e='')=>`<label>${l}<input id="f_${k}" type="${t}" value="${esc(v??'')}" ${e}></label>`;
   const pesosTxt=(w,ids)=>arr(ids).map(i=>w?.[i]??1).join(', ');
   openModal((id?'Editar':'Novo')+' lançamento de produção',`<div class="fg">${f('data','Data','date',x.data||today())}
    <label>Esquadria instalada (opcional)<select id="f_item"><option value="">—</option>${it.map(i=>`<option value="${i.id}" ${i.id===x.item_id?'selected':''}>${esc(i.referencia)} - ${esc(i.tipologia)}</option>`).join('')}</select></label>
+   <label>Tipo de serviço (opcional)<select id="f_servico"><option value="">—</option>${servs.map(t=>`<option value="${t.id}" ${t.id===x.tipo_servico_id?'selected':''}>${esc(t.nome)}</option>`).join('')}</select></label>
    ${f('material','Material / serviço','text',x.material)}${f('m2','Instalação M²','number',x.instalacao_m2??0,'step="0.01" min="0"')}${f('tp','Taxa Profissional (R$/m²)','number',x.taxa_prof??6,'step="0.01"')}${f('ta','Taxa Ajudante (R$/m²)','number',x.taxa_ajud??4,'step="0.01"')}
-   <label>Profissionais (Ctrl para vários)${sel('profs',x.profissionais)}</label><label>Ajudantes (Ctrl para vários)${sel('ajs',x.ajudantes)}</label>
-   ${f('pesosp','Peso dos profissionais (mesma ordem da seleção, ex.: 2,1 — vazio = igual)','text',pesosTxt(x.pesos_profissionais,x.profissionais))}${f('pesoa','Peso dos ajudantes (mesma ordem da seleção)','text',pesosTxt(x.pesos_ajudantes,x.ajudantes))}</div>
-   <p class="muted">O valor de cada lançamento é M² × taxa e é dividido entre as pessoas marcadas, proporcionalmente ao peso (padrão 1 = igual). Ao escolher a esquadria, o material e o M² são preenchidos com a metragem instalada no mês; as taxas são preenchidas pela tabela de taxas do colaborador, quando houver. O M² lançado é conferido com o instalado e divergência bloqueia o salvamento.</p>`,async()=>{
+   <label>Profissionais (Ctrl para vários)${sel('profs',x.profissionais,csP)}</label><label>Ajudantes (Ctrl para vários)${sel('ajs',x.ajudantes,csA)}</label>
+   ${f('pesosp','Peso dos profissionais (mesma ordem da seleção, ex.: 2,1 — vazio = igual)','text',pesosTxt(x.pesos_profissionais,x.profissionais))}${f('pesoa','Peso dos ajudantes (mesma ordem da seleção)','text',pesosTxt(x.pesos_ajudantes,x.ajudantes))}
+   ${f('pp','Percentual profissional (%)','number',x.percentual_prof??'','step="0.01" min="0" max="100"')}${f('pa','Percentual ajudante (%)','number',x.percentual_ajud??'','step="0.01" min="0" max="100"')}
+   ${f('mq','Qtd. montadores','number',x.montadores_qtd??'','step="1" min="0"')}${f('aq','Qtd. ajudantes','number',x.ajudantes_qtd??'','step="1" min="0"')}</div>
+   <p class="muted">O valor de cada lançamento é M² × taxa e é dividido entre as pessoas marcadas, proporcionalmente ao peso (padrão 1 = igual). Ao escolher o tipo de serviço, taxas, percentuais e quantidades da equipe são preenchidos do cadastro do serviço e continuam editáveis neste lançamento. Com percentuais somando 100% (ex.: 70/30), o total M² × (taxa profissional + taxa ajudante) é dividido nessa proporção; percentuais vazios mantêm o cálculo por taxa separada. Ao escolher a esquadria, o material e o M² são preenchidos com a metragem instalada no mês. O M² lançado é conferido com o instalado e divergência bloqueia o salvamento.</p>`,async()=>{
     const g=k=>$('#f_'+k).value,mv=k=>[...$('#f_'+k).selectedOptions].map(o=>o.value),it0=g('item');
     const profs=mv('profs'),ajs=mv('ajs');
-    const o={...x,id:x.id||uid(),obra_id:x.obra_id||S.obra,data:g('data'),item_id:it0||null,material:g('material'),instalacao_m2:num(g('m2')),taxa_prof:num(g('tp')),taxa_ajud:num(g('ta')),profissionais:profs,ajudantes:ajs,pesos_profissionais:parsePesos(g('pesosp'),profs),pesos_ajudantes:parsePesos(g('pesoa'),ajs),importado:!!x.importado};
+    const pp=g('pp')===''?null:num(g('pp')),pa=g('pa')===''?null:num(g('pa'));
+    validaPercentuais(pp,pa);
+    const qtdEquipe=k=>{const v=g(k);if(v==='')return null;const n=num(v);if(!Number.isInteger(n)||n<0)throw new Error('A quantidade da equipe precisa ser um número inteiro maior ou igual a zero.');return n;};
+    const o={...x,id:x.id||uid(),obra_id:x.obra_id||S.obra,data:g('data'),item_id:it0||null,tipo_servico_id:g('servico')||null,material:g('material'),instalacao_m2:num(g('m2')),taxa_prof:num(g('tp')),taxa_ajud:num(g('ta')),percentual_prof:pp,percentual_ajud:pa,montadores_qtd:qtdEquipe('mq'),ajudantes_qtd:qtdEquipe('aq'),profissionais:profs,ajudantes:ajs,pesos_profissionais:parsePesos(g('pesosp'),profs),pesos_ajudantes:parsePesos(g('pesoa'),ajs),importado:!!x.importado};
     if(!o.data)throw new Error('Informe a data.');
     if(o.instalacao_m2<0)throw new Error('O M² instalado não pode ser negativo.');
     pgValidaM2(o);
@@ -1114,8 +1171,14 @@ function pgForm(id){
   /* M9/M11 — ao escolher a esquadria ou as pessoas, preencher material, M² e
      taxas (só quando a taxa ainda está no padrão 6/4, para não desfazer uma
      edição manual). */
-  const itemSel=$('#f_item'),dataEl=$('#f_data');
-  const fillTaxas=()=>{const it2=items().find(i=>i.id===itemSel?.value),tip=it2?.tipologia||null,data=dataEl?.value||today();
+  const itemSel=$('#f_item'),dataEl=$('#f_data'),servSel=$('#f_servico');
+  /* v2.5.0 — escolher o serviço preenche taxas, percentuais e equipe. */
+  const fillServico=()=>{const t=(S.db.tipos_servico||[]).find(r=>r.id===servSel?.value);if(!t)return;
+    $('#f_tp').value=num(t.taxa_prof);$('#f_ta').value=num(t.taxa_ajud);
+    $('#f_pp').value=t.percentual_prof??'';$('#f_pa').value=t.percentual_ajud??'';
+    $('#f_mq').value=t.montadores_padrao??'';$('#f_aq').value=t.ajudantes_padrao??'';};
+  if(servSel)servSel.onchange=fillServico;
+  const fillTaxas=()=>{if(servSel?.value)return;const it2=items().find(i=>i.id===itemSel?.value),tip=it2?.tipologia||null,data=dataEl?.value||today();
     const fp=[...($('#f_profs')?.selectedOptions||[])][0]?.value,fa=[...($('#f_ajs')?.selectedOptions||[])][0]?.value;
     const tp=fp?taxaEfetiva(fp,'prof',S.obra,tip,data):null,ta=fa?taxaEfetiva(fa,'ajud',S.obra,tip,data):null;
     if(tp!=null&&[6,0].includes(num($('#f_tp').value)))$('#f_tp').value=tp;
@@ -1180,8 +1243,9 @@ function pgValidaM2(o){
 function vPagamento(){
   const p=PG(),mn=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'],[y,m]=p.mes.split('-').map(Number),all=pgRows(),vis=all.filter(x=>!x.oculto),by=pgSum();
   const tab=(k,l)=>`<button class="${p.sub===k?'active':''}" data-a="pgsub" data-id="${k}">${l}</button>`;
-  const head=(S.warn?`<div class="card noprint" style="border-color:#ef4444">⚠ Não foi possível ler: ${esc(S.warn)}</div>`:'')+`<div class="card noprint"><div class="tabs">${tab('lanc','Lançamentos')}${tab('colab','Colaboradores')}</div></div>`;
+  const head=(S.warn?`<div class="card noprint" style="border-color:#ef4444">⚠ Não foi possível ler: ${esc(S.warn)}</div>`:'')+`<div class="card noprint"><div class="tabs">${tab('lanc','Lançamentos')}${tab('colab','Colaboradores')}${tab('serv','Serviços')}</div></div>`;
   if(p.sub==='colab')return head+vColab();
+  if(p.sub==='serv')return head+vServicos();
   const op=(v,l,c)=>`<option value="${esc(v)}" ${c===v?'selected':''}>${esc(l)}</option>`,mats=[...new Set(S.db.pagamentos_producao.map(x=>x.material).filter(Boolean))].sort();
   const flt=`<div class="tb"><button class="mini" data-a="pgmes" data-id="-1">◀</button><b style="padding:0 10px">${mn[m-1]}/${y}</b><button class="mini" data-a="pgmes" data-id="1">▶</button>
    <select data-pgf="c"><option value="">Todos os colaboradores</option>${S.db.colaboradores.map(c=>op(c.id,c.nome,p.c)).join('')}</select><select data-pgf="m"><option value="">Todos os materiais</option>${mats.map(v=>op(v,v,p.m)).join('')}</select>
@@ -1201,6 +1265,9 @@ function vPagamento(){
   const li=(l,v,c='')=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:5px 0;${c}"><span>${l}</span><b>${v}</b></div>`;
   return head+warn+`<div class="card noprint">${flt}</div>${blocks}<div class="card pgresumo"><h3 style="margin-top:0">Resumo de Pagamento do Mês — ${mn[m-1]}/${y}</h3><div style="display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start"><div>${sum}</div><div class="card" style="margin:0"><h3 style="margin:0 0 6px">TOTAIS GERAIS DO MÊS</h3>${li('Metragem total',fmt(mt)+' m²')}${li('Total profissionais',money(Z.p))}${li('Total ajudantes',money(Z.a))}${li('Custo total produção',money(Z.p+Z.a),'border-top:1px solid var(--line)')}${li('Valor pago',money(Z.g))}${li('Saldo',money(Z.p+Z.a-Z.g),'border-top:1px solid var(--line)')}</div></div><h3>Custo por empresa no mês</h3>${emp}</div>`;
 }
+/* v2.5.0 — aba Serviços: cadastro de tipos de serviço (taxas, equipe padrão
+   e proporção profissional/ajudante) usado no lançamento de produção. */
+function vServicos(){return `<div class="card"><div class="tb"><div><h3 style="margin:0">Tipos de serviço</h3><p class="muted" style="margin:3px 0 0">Taxas, equipe padrão (montadores/ajudantes) e proporção de valor. Ao escolher o serviço num lançamento, esses valores são preenchidos e continuam editáveis naquele lançamento.</p></div><button class="ok" data-a="new" data-t="tipos_servico">+ Novo serviço</button></div>${tbl(['Serviço','Taxa prof.','Taxa ajud.','Equipe padrão','Proporção','Ativo','Ações'],(S.db.tipos_servico||[]).map(x=>`<tr><td>${esc(x.nome)}</td><td class="n">${money(x.taxa_prof)}/m²</td><td class="n">${money(x.taxa_ajud)}/m²</td><td class="n">${fmt(x.montadores_padrao)} montador(es) / ${fmt(x.ajudantes_padrao)} ajudante(s)</td><td class="n">${x.percentual_prof==null||x.percentual_ajud==null?'—':fmt(x.percentual_prof)+'/'+fmt(x.percentual_ajud)}</td><td>${x.ativo!==false?'Sim':'Não'}</td><td>${btns('tipos_servico',x.id)}</td></tr>`).join(''))}</div>`;}
 function vColab(){return `<div class="card"><div class="tb"><button class="ok" data-a="new" data-t="colaboradores">+ Colaborador</button></div>${tbl(['Nome','Cargo','Empresa','Região','Ativo','Ações'],S.db.colaboradores.map(x=>`<tr><td>${esc(x.nome)}</td><td>${esc(x.cargo)}</td><td>${esc(x.empresa)}</td><td>${esc(x.regiao)}</td><td>${x.ativo?'Sim':'Não'}</td><td>${btns('colaboradores',x.id)}</td></tr>`).join(''))}</div><div class="card"><div class="tb"><div><h3 style="margin:0">Taxas de pagamento</h3><p class="muted" style="margin:3px 0 0">Taxa por colaborador, com obra e tipologia opcionais (vazio = todas). A taxa mais específica vale; sem taxa vigente, usa-se o padrão R$ 6,00 / R$ 4,00 por m².</p></div><button class="ok" data-a="new" data-t="taxas_pagamento">+ Nova taxa</button></div>${tbl(['Colaborador','Obra','Tipologia','Taxa prof.','Taxa ajud.','Vigência','Ativo','Ações'],(S.db.taxas_pagamento||[]).map(x=>`<tr><td>${esc(nmC(x.colaborador_id))}</td><td>${esc(S.db.obras.find(o=>o.id===x.obra_id)?.nome||'Todas')}</td><td>${esc(x.tipologia||'Todas')}</td><td class="n">${money(x.taxa_prof)}/m²</td><td class="n">${money(x.taxa_ajud)}/m²</td><td>${esc(x.vigencia_inicio||'')} → ${esc(x.vigencia_fim||'')}</td><td>${x.ativo!==false?'Sim':'Não'}</td><td>${btns('taxas_pagamento',x.id)}</td></tr>`).join(''))}</div>`;}
 function per(d,p){const[y,m,dd]=d.split('-').map(Number),mn=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],z=n=>String(n).padStart(2,'0');
   if(p==='anual')return[y*1e4,''+y];if(p==='mensal')return[y*1e4+m*100,`${mn[m-1]}/${String(y).slice(2)}`];

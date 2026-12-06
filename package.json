@@ -1,6 +1,6 @@
 {
   "name": "acompanhamento-obras-v2",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "private": true,
   "description": "Painel de Acompanhamento de Obras V2",
   "main": "desktop-main.js",

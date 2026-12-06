@@ -18,7 +18,8 @@ const DATA = path.resolve(process.env.ADO_DATA_DIR || path.join(ROOT, ".data"));
 /*
  * ADO — Núcleo consolidado
  * Tabelas do painel. taxas_pagamento e pagamentos_historico (v2.4.0)
- * entram aqui com a migração 002 aplicada; no painel elas são OPT e a
+ * entram aqui com a migração 002 aplicada; tipos_servico (v2.5.0) com a
+ * migração 005; no painel elas são OPT e a
  * ausência é tolerada até a migração (lição da v2.3.0).
  */
 const TABLES = [
@@ -34,7 +35,8 @@ const TABLES = [
   "anexos",
   "app_settings",
   "taxas_pagamento",
-  "pagamentos_historico"
+  "pagamentos_historico",
+  "tipos_servico"
 ];
 
 const app = express();
