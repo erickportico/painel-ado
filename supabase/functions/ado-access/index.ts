@@ -15,7 +15,7 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
 const uuid = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(v);
 const roles = ['visitante', 'usuario', 'administrador'];
 const tabs = ['dashboard', 'producao', 'liberacao', 'graficos', 'medicoes', 'recebimento', 'custos', 'pagamento', 'colaboradores', 'agenda', 'diarioObra', 'planoMestre', 'config'];
-const tables = ['obras', 'clientes', 'colaboradores', 'centros_custo', 'itens_producao', 'lancamentos_instalacao', 'recebimentos', 'medicoes', 'medicao_itens', 'lancamentos_cc', 'pagamentos_producao', 'pagamentos_pagos', 'taxas_pagamento', 'pagamentos_historico', 'agenda_eventos', 'custos_previsto', 'eap_tarefas', 'diario_obra'];
+const tables = ['obras', 'clientes', 'colaboradores', 'centros_custo', 'itens_producao', 'lancamentos_instalacao', 'recebimentos', 'medicoes', 'medicao_itens', 'lancamentos_cc', 'pagamentos_producao', 'pagamentos_pagos', 'taxas_pagamento', 'pagamentos_historico', 'tipos_servico', 'agenda_eventos', 'custos_previsto', 'eap_tarefas', 'diario_obra'];
 class RequestError extends Error {
   constructor(message: string, readonly status = 400) { super(message); }
 }
