@@ -68,6 +68,7 @@ button,input,select,textarea{font:inherit;color:var(--txt);background:rgba(4,25,
 button{cursor:pointer;background:#2563eb;border-color:#2563eb;font-weight:700}button.sec2{background:#1e2b44;border-color:var(--line)}button.ok{background:#059669;border-color:#059669}button.dg{background:#b91c1c;border-color:#b91c1c}button.mini{padding:4px 8px;font-size:12px}
 .act{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#obraSel{min-width:240px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.cc-kpis{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}.cc-kpis .kpi{display:flex;flex-direction:column;justify-content:flex-start;min-height:118px}.cc-kpis .kpi .v{font-size:20px;line-height:1.25;overflow-wrap:anywhere}.cc-kpis .kpi small{margin-top:6px;line-height:1.35}@media(max-width:900px){.cc-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.cc-kpis{grid-template-columns:1fr}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
 .kpi .l{font-size:11px;text-transform:uppercase;color:var(--mut);font-weight:800}.kpi .v{font-size:22px;font-weight:900;margin-top:4px}
 .prog{height:8px;background:#24324b;border-radius:99px;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--ok)}
@@ -532,7 +533,7 @@ td{border-color:rgba(119,158,187,.18)}
     <button class="drawer-btn" id="btnConfig" data-a="tab" data-id="config" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></svg><span>Configurações</span></button>
   </nav>
   <div class="drawer-bottom">
-    <div class="version">Versão 2.5.2 • Painel de Indicadores</div>
+    <div class="version">Versão 2.5.3 • Painel de Indicadores</div>
     <div class="status-box"><div class="status-row"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg><span id="tSb">Verificando...</span><b id="dSb"></b></div></div>
   </div>
 </aside>
@@ -1105,7 +1106,7 @@ function vCustos(){
   const pago=rs.filter(x=>ccStatus(x)==='Pago').reduce((a,x)=>a+num(x.valor),0);
   const dims={categoria:ccCategoria,obra:x=>ob(x.obra_id)?.nome||'Sem obra',empresa:ccEmp,regiao:x=>ob(x.obra_id)?.regiao||'Sem região',colaborador:x=>nm('colaboradores',x.colaborador_id)};
   const li=(l,v,s='')=>`<div class="card kpi" style="margin:0"><div class="l">${l}</div><div class="v">${v}</div>${s?`<small class="muted">${s}</small>`:''}</div>`;
-  const cards=`<div class="grid">${li('Total no filtro',money(tot))}${li('Último mês no filtro',last?money(last[1])+' — '+last[0]:'—',last?'mês mais recente entre os lançamentos filtrados':'')}${li('Média por mês',meses.length?money(tot/meses.length):'—')}${li('Custo por dia',dias?money(tot/dias):'—',dias?`total dividido por ${dias} dia(s) com lançamento`:'')}${li('Maior centro de custo',cats.length?esc(cats[0][0])+' — '+money(cats[0][1]):'—')}${li('Média por lançamento',rs.length?money(tot/rs.length):'—')}${li('A pagar no filtro',money(aPagar))}${li('Pago no filtro',money(pago))}</div>`;
+  const cards=`<div class="grid cc-kpis">${li('Total no filtro',money(tot))}${li('Último mês no filtro',last?money(last[1])+' — '+last[0]:'—',last?'mês mais recente entre os lançamentos filtrados':'')}${li('Média por mês',meses.length?money(tot/meses.length):'—')}${li('Custo por dia',dias?money(tot/dias):'—',dias?`total dividido por ${dias} dia(s) com lançamento`:'')}${li('Maior centro de custo',cats.length?esc(cats[0][0])+' — '+money(cats[0][1]):'—')}${li('Média por lançamento',rs.length?money(tot/rs.length):'—')}${li('A pagar no filtro',money(aPagar))}${li('Pago no filtro',money(pago))}</div>`;
   return head+cards+`<div class="card"><h3 style="margin-top:0">Despesas por centro de custo</h3><p class="muted">Clique numa fatia ou na legenda para filtrar a lista de Despesas por esse centro de custo; clique de novo para desfazer.</p>${ccDonut(cats,'categoria')}</div><div class="card"><div class="tabs">${['categoria','obra','empresa','regiao','colaborador'].map(d=>`<button class="${c.dim===d?'active':''}" data-a="ccdim" data-id="${d}">${{categoria:'Centro de custo',obra:'Obra',empresa:'Empresa',regiao:'Região',colaborador:'Colaborador'}[d]}</button>`).join('')}</div><h3 style="margin:8px 0">Despesas por ${{categoria:'centro de custo',obra:'obra',empresa:'empresa',regiao:'região',colaborador:'colaborador'}[c.dim]}</h3><p class="muted">Clique numa barra para filtrar a lista de Despesas por essa dimensão; clique de novo para desfazer.</p>${ccBars(ccGrp(rs,dims[c.dim]),c.dim)}</div>`;
 }
 function vAgenda(){
