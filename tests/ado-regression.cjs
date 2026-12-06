@@ -183,7 +183,8 @@ ok("clientes em historyTables (ado-access.js)",()=>assert.ok(accessJs.includes("
 ok('vConfig tem secao Clientes com tabela clientes-table',()=>assert.ok(html.includes('>Clientes<')&&html.includes('clientes-table')));
 ok('FORMS registra clientes com clientePre',()=>assert.ok(html.includes("clientes:['Cliente',F.cliente,clientePre]")));
 ok('Formulario de obra usa select de cliente com + Novo cliente',()=>assert.ok(html.includes("clienteOptions(row?.cliente_id)")&&html.includes("'+ Novo cliente'")));
-ok('Versao 2.5.5 no painel e no package.json',()=>{assert.ok(html.includes('Versão 2.5.5'));assert.equal(JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'..','package.json'),'utf8')).version,'2.5.5');});
+ok('Versao 2.5.6 no painel e no package.json',()=>{assert.ok(html.includes('Versão 2.5.6'));assert.equal(JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'..','package.json'),'utf8')).version,'2.5.6');});
+ok('v2.5.6 helpers da Agenda definidos (AG/agRows/agFields/agPre)',()=>{for(const m of['const AG=','function agRows()','const agFields=','const agPre=','const AG_T=','const AG_S='])assert.ok(html.includes(m),m);});
 ok('v2.5.5 Centro de Custos abre na obra selecionada e mes vigente',()=>{assert.ok(html.includes("o:S.obra||'',e:'',m:mesAtual()"));assert.ok(html.includes('const mesAtual='));});
 ok('v2.5.4 sessao persiste e restaura no refresh',()=>{assert.ok(html.includes('persistSession:true'));const acc=fs.readFileSync(require('node:path').join(__dirname,'..','ado-access.js'),'utf8');assert.ok(acc.includes('sb.auth.getSession()'));assert.ok(!acc.includes("localStorage.removeItem('ado-auth-session-v22')"));});
 ok('v2.5.3 cards Centro Custos em grade 4x2 com altura igual',()=>{assert.ok(html.includes('grid cc-kpis'));assert.ok(html.includes('.cc-kpis{grid-template-columns:repeat(4'));assert.ok(html.includes('min-height:118px'));});
