@@ -52,6 +52,8 @@ select case p_table
  when 'pagamentos_historico' then case when p_write then array['pagamento'] else array['pagamento','custos','graficos'] end
  when 'tipos_servico' then array['pagamento']
  when 'agenda_eventos' then array['agenda']
+ when 'google_agenda_conexoes' then array['agenda']
+ when 'painel_config' then case when p_write then array['config'] else array['agenda','config'] end
  when 'diario_obra' then array['diarioObra']
  when 'eap_tarefas' then array['planoMestre']
  else array[]::text[] end
