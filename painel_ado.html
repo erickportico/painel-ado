@@ -532,7 +532,7 @@ td{border-color:rgba(119,158,187,.18)}
     <button class="drawer-btn" id="btnConfig" data-a="tab" data-id="config" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></svg><span>Configurações</span></button>
   </nav>
   <div class="drawer-bottom">
-    <div class="version">Versão 2.5.0 • Painel de Indicadores</div>
+    <div class="version">Versão 2.5.1 • Painel de Indicadores</div>
     <div class="status-box"><div class="status-row"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg><span id="tSb">Verificando...</span><b id="dSb"></b></div></div>
   </div>
 </aside>
@@ -718,6 +718,10 @@ const validaPercentuais=(pp,pa)=>{
   if(Math.abs(a+b-100)>0.001)throw new Error(`Os percentuais somam ${round2(a+b)}% e precisam somar 100% (ex.: 70/30) ou ficar vazios.`);
   return true;
 };
+/* v2.5.1 — percentuais puxados automaticamente dos valores: taxa 4 e 1
+   viram 80/20. Total zero mantém os campos como estão. */
+const percentuaisDeTaxas=(tp,ta)=>{const a=num(tp),b=num(ta),t=a+b;if(t<=0)return null;const pp=round2(a/t*100);return{pp,pa:round2(100-pp)};};
+const bindPercentuaisAuto=(tpId,taId,ppId,paId)=>{const tp=$(tpId),ta=$(taId),pp=$(ppId),pa=$(paId);if(!tp||!ta||!pp||!pa)return;const sync=()=>{const r=percentuaisDeTaxas(tp.value,ta.value);if(r){pp.value=r.pp;pa.value=r.pa;}};tp.addEventListener('input',sync);ta.addEventListener('input',sync);};
 /* v2.5.0 — valor do lançamento: com percentuais somando 100, o total é
    m² × (taxa_prof + taxa_ajud) dividido pela proporção (ajudante fica com o
    resto, fechando os centavos). Sem percentuais, cálculo atual intacto. */
@@ -885,6 +889,7 @@ const servicoPre=o=>{
   if(!o.nome)throw new Error('Informe o nome do serviço.');
   if(!(num(o.taxa_prof)>=0)||!(num(o.taxa_ajud)>=0))throw new Error('Informe taxas maiores ou iguais a zero.');
   for(const k of['montadores_padrao','ajudantes_padrao']){const v=num(o[k]);if(!Number.isInteger(v)||v<0)throw new Error('A equipe padrão precisa ser um número inteiro maior ou igual a zero.');o[k]=v;}
+  const pct=percentuaisDeTaxas(o.taxa_prof,o.taxa_ajud);if(pct){o.percentual_prof=pct.pp;o.percentual_ajud=pct.pa;}
   validaPercentuais(o.percentual_prof,o.percentual_ajud);
   o.percentual_prof=o.percentual_prof==null||o.percentual_prof===''?null:num(o.percentual_prof);
   o.percentual_ajud=o.percentual_ajud==null||o.percentual_ajud===''?null:num(o.percentual_ajud);
@@ -901,6 +906,7 @@ function openForm(t,id,draft){
   const[n,f,pre]=FORMS[t],row=draft||(id?S.db[t].find(x=>x.id===id):null),fields=typeof f==='function'?f(row):f;
   form((row&&S.db[t].some(x=>x.id===row.id)?'Editar ':'Novo ')+n,t,fields,row,pre);
   if(t==='obras')bindObraClienteSelect(id,draft);
+  if(t==='tipos_servico')bindPercentuaisAuto('#f_taxa_prof','#f_taxa_ajud','#f_percentual_prof','#f_percentual_ajud');
 }
 /* Clientes v2.3.0 — atalho "+ Novo cliente" no formulário de obra: guarda o
    rascunho da obra, abre o formulário de cliente e, ao salvar, reabre a obra
@@ -1160,7 +1166,7 @@ function pgForm(id){
    <p class="muted">O valor de cada lançamento é M² × taxa e é dividido entre as pessoas marcadas, proporcionalmente ao peso (padrão 1 = igual). Ao escolher o tipo de serviço, taxas, percentuais e quantidades da equipe são preenchidos do cadastro do serviço e continuam editáveis neste lançamento. Com percentuais somando 100% (ex.: 70/30), o total M² × (taxa profissional + taxa ajudante) é dividido nessa proporção; percentuais vazios mantêm o cálculo por taxa separada. Ao escolher a esquadria, o material e o M² são preenchidos com a metragem instalada no mês. O M² lançado é conferido com o instalado e divergência bloqueia o salvamento.</p>`,async()=>{
     const g=k=>$('#f_'+k).value,mv=k=>[...$('#f_'+k).selectedOptions].map(o=>o.value),it0=g('item');
     const profs=mv('profs'),ajs=mv('ajs');
-    const pp=g('pp')===''?null:num(g('pp')),pa=g('pa')===''?null:num(g('pa'));
+    const pct=percentuaisDeTaxas(g('tp'),g('ta'));const pp=pct?pct.pp:(g('pp')===''?null:num(g('pp'))),pa=pct?pct.pa:(g('pa')===''?null:num(g('pa')));
     validaPercentuais(pp,pa);
     const qtdEquipe=k=>{const v=g(k);if(v==='')return null;const n=num(v);if(!Number.isInteger(n)||n<0)throw new Error('A quantidade da equipe precisa ser um número inteiro maior ou igual a zero.');return n;};
     const o={...x,id:x.id||uid(),obra_id:x.obra_id||S.obra,data:g('data'),item_id:it0||null,tipo_servico_id:g('servico')||null,material:g('material'),instalacao_m2:num(g('m2')),taxa_prof:num(g('tp')),taxa_ajud:num(g('ta')),percentual_prof:pp,percentual_ajud:pa,montadores_qtd:qtdEquipe('mq'),ajudantes_qtd:qtdEquipe('aq'),profissionais:profs,ajudantes:ajs,pesos_profissionais:parsePesos(g('pesosp'),profs),pesos_ajudantes:parsePesos(g('pesoa'),ajs),importado:!!x.importado};
@@ -1186,6 +1192,7 @@ function pgForm(id){
   const fillItem=()=>{const it2=items().find(i=>i.id===itemSel?.value);if(!it2)return;$('#f_material').value=(it2.referencia||'')+(it2.tipologia?' - '+it2.tipologia:'');const mes=(dataEl?.value||today()).slice(0,7);const inst=installedM2(it2.id,mes);if(inst>0)$('#f_m2').value=inst;fillTaxas();};
   if(itemSel)itemSel.onchange=fillItem;if(dataEl)dataEl.onchange=()=>{if(itemSel?.value)fillItem();};
   const fp2=$('#f_profs'),fa2=$('#f_ajs');if(fp2)fp2.onchange=fillTaxas;if(fa2)fa2.onchange=fillTaxas;
+  bindPercentuaisAuto('#f_tp','#f_ta','#f_pp','#f_pa');
 }
 async function pgSync(o){
   const pre='PGPROD:'+o.id+':';
