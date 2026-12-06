@@ -151,6 +151,7 @@ throws('clientePre rejeita CNPJ invalido',()=>C.clientePre({id:'c-x',nome:'X',do
 throws('clientePre rejeita duplicata com formatacao diferente',()=>C.clientePre({id:'c-x',nome:'Outro Nome',documento:'48.211.040/0001-09'}),/Já existe um cliente/);
 throws('clientePre exige documento na criacao',()=>C.clientePre({id:'c-semdoc',nome:'Sem Documento'}),/Informe o CNPJ/);
 ok('clientePre permite editar migrado sem documento (documento pendente)',()=>{const o={id:'c-brisas',nome:'WM Engenharia LTDA',documento:null,contato_nome:'Fulano'};C.clientePre(o);assert.equal(o.documento,null);});
+ok('clientePre converte e-mail vazio para null (check do banco rejeita texto vazio)',()=>{const o={id:'c-brisas',nome:'WM Engenharia LTDA',documento:null,contato_email:'  '};C.clientePre(o);assert.equal(o.contato_email,null);});
 throws('clientePre rejeita e-mail invalido',()=>C.clientePre({id:'c-x',nome:'X',documento:'35.457.670/0001-16',contato_email:'invalido'}),/E-mail/);
 throws('clientePre rejeita UF invalida',()=>C.clientePre({id:'c-x',nome:'X',documento:'35.457.670/0001-16',uf:'XX'}),/UF/);
 throws('clientePre rejeita CEP com 3 digitos',()=>C.clientePre({id:'c-x',nome:'X',documento:'35.457.670/0001-16',cep:'123'}),/CEP/);
