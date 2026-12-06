@@ -533,7 +533,7 @@ td{border-color:rgba(119,158,187,.18)}
     <button class="drawer-btn" id="btnConfig" data-a="tab" data-id="config" type="button"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.6 4.6l1.9 1.9M17.5 17.5l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.6 19.4l1.9-1.9M17.5 6.5l1.9-1.9"/></svg><span>Configurações</span></button>
   </nav>
   <div class="drawer-bottom">
-    <div class="version">Versão 2.5.6 • Painel de Indicadores</div>
+    <div class="version">Versão 2.6.0 • Painel de Indicadores</div>
     <div class="status-box"><div class="status-row"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="3"/><path d="M4.5 5.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/><path d="M4.5 11.5v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/></svg><span id="tSb">Verificando...</span><b id="dSb"></b></div></div>
   </div>
 </aside>
@@ -742,7 +742,7 @@ const today=()=>new Date().toISOString().slice(0,10),uid=()=>crypto.randomUUID()
    padrão (taxa 6/4) e o histórico vazio — sem erro no carregamento.
    v2.5.0 — tipos_servico também é OPT (migração 005): sem ela, a aba Serviços
    fica vazia e o lançamento segue sem tipo de serviço. */
-const T=['obras','clientes','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas','taxas_pagamento','pagamentos_historico','tipos_servico'];const OPT=['lancamentos_instalacao','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','taxas_pagamento','pagamentos_historico','tipos_servico'];
+const T=['obras','clientes','colaboradores','centros_custo','itens_producao','lancamentos_instalacao','recebimentos','medicoes','medicao_itens','lancamentos_cc','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','eap_tarefas','taxas_pagamento','pagamentos_historico','tipos_servico','google_agenda_conexoes','painel_config'];const OPT=['lancamentos_instalacao','pagamentos_producao','pagamentos_pagos','agenda_eventos','custos_previsto','taxas_pagamento','pagamentos_historico','tipos_servico','google_agenda_conexoes','painel_config'];
 let sb=null;const K=Object.freeze({u:window.ADO_CONFIG?.url||'',k:window.ADO_CONFIG?.publishableKey||''});
 if(K.u&&K.k&&window.supabase)sb=supabase.createClient(K.u,K.k,{auth:{storageKey:'ado-auth-session-v22',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
 const S={db:Object.fromEntries(T.map(t=>[t,[]])),obra:localStorage.getItem('ado_obra')||'',tab:decodeURIComponent(location.hash.slice(1))||((K.u&&K.k)||localStorage.getItem('ado_local')?'dashboard':'config'),sub:'fem',q:'',clienteQ:'',period:'mensal',cols:{dim:true,fem:true,fab:true,inst:true},med:{id:localStorage.getItem('ado_medicao_id')||'',q:''}};
@@ -1116,14 +1116,14 @@ function vCustos(){
 const AG_T=['Visita a obra','Instalação','Liberação','Medição','Reunião','Entrega','Outro'];
 const AG_C=['#2563eb','#10b981','#f59e0b','#8b5cf6','#06b6d4','#ec4899','#64748b'];
 const AG_S=['Pendente','Em andamento','Concluído','Cancelado'];
-const AG=()=>S.ag??={vis:'cal',mes:mesAtual(),o:S.obra||'',t:'',s:'',q:''};
+const AG=()=>S.ag??={vis:'cal',mes:mesAtual(),o:S.obra||'',t:'',s:'',q:'',dono:'me'};
 const agIni=x=>String(x.data_inicio||today()).slice(0,10);
 const agFim=x=>String(x.data_fim||x.data_inicio||today()).slice(0,10);
 const hh=v=>String(v||'').slice(0,5);
 const agCor=t=>AG_C[Math.max(0,AG_T.indexOf(t))]||'#64748b';
-function agRows(){const a=AG(),q=(a.q||'').toLowerCase();return (S.db.agenda_eventos||[]).filter(x=>(!a.o||x.obra_id===a.o)&&(!a.t||x.tipo===a.t)&&(!a.s||(x.status||'Pendente')===a.s)&&(!q||[x.titulo,x.responsavel,x.local].join(' ').toLowerCase().includes(q))).sort((x,y)=>(agIni(x)+hh(x.hora_inicio)).localeCompare(agIni(y)+hh(y.hora_inicio)));}
+function agRows(){const a=AG(),q=(a.q||'').toLowerCase(),me=ADOAccess.me?.().id;return (S.db.agenda_eventos||[]).filter(x=>(a.dono!=='me'||!x.dono_id||x.dono_id===me)&&(!a.o||x.obra_id===a.o)&&(!a.t||x.tipo===a.t)&&(!a.s||(x.status||'Pendente')===a.s)&&(!q||[x.titulo,x.responsavel,x.local].join(' ').toLowerCase().includes(q))).sort((x,y)=>(agIni(x)+hh(x.hora_inicio)).localeCompare(agIni(y)+hh(y.hora_inicio)));}
 const agFields=()=>[{k:'titulo',l:'Título'},{k:'obra_id',l:'Obra',t:'select',o:[['','—'],...S.db.obras.map(o=>[o.id,o.nome])]},{k:'tipo',l:'Tipo',t:'select',o:AG_T.map(t=>[t,t])},{k:'status',l:'Situação',t:'select',o:AG_S.map(t=>[t,t])},{k:'data_inicio',l:'Data inicial',t:'date',d:today()},{k:'data_fim',l:'Data final',t:'date'},{k:'hora_inicio',l:'Hora inicial',t:'time'},{k:'hora_fim',l:'Hora final',t:'time'},{k:'responsavel',l:'Responsável'},{k:'local',l:'Local'},{k:'observacoes',l:'Observações'}];
-const agPre=o=>{o.titulo=String(o.titulo??'').trim();if(!o.titulo)throw new Error('Informe o título do compromisso.');o.obra_id=o.obra_id||S.obra||null;o.tipo=o.tipo||'Outro';o.status=o.status||'Pendente';o.data_inicio=o.data_inicio||today();o.data_fim=o.data_fim||o.data_inicio;if(String(o.data_fim)<String(o.data_inicio))throw new Error('A data final não pode ser anterior à inicial.');o.hora_inicio=o.hora_inicio||null;o.hora_fim=o.hora_fim||null;o.responsavel=String(o.responsavel??'').trim()||null;o.local=String(o.local??'').trim()||null;o.observacoes=String(o.observacoes??'').trim()||null;o.origem=o.origem||'manual';};
+const agPre=o=>{o.titulo=String(o.titulo??'').trim();if(!o.titulo)throw new Error('Informe o título do compromisso.');o.obra_id=o.obra_id||S.obra||null;o.tipo=o.tipo||'Outro';o.status=o.status||'Pendente';o.data_inicio=o.data_inicio||today();o.data_fim=o.data_fim||o.data_inicio;if(String(o.data_fim)<String(o.data_inicio))throw new Error('A data final não pode ser anterior à inicial.');o.hora_inicio=o.hora_inicio||null;o.hora_fim=o.hora_fim||null;o.responsavel=String(o.responsavel??'').trim()||null;o.local=String(o.local??'').trim()||null;o.observacoes=String(o.observacoes??'').trim()||null;o.origem=o.origem||'manual';const me=ADOAccess.me?.();if(me&&!o.dono_id){o.dono_id=me.id;o.dono_email=me.email;}};
 function vAgenda(){
   /* B5 — os contadores usam o mesmo conjunto filtrado da lista/Kanban (agRows), não todas as obras. */
   const a=AG(),hoje=today(),all=agRows(),pend=x=>x.status!=='Concluído'&&x.status!=='Cancelado',iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),dia=n=>iso(new Date(Date.now()+n*864e5)),amanha=dia(1),sete=dia(7);
@@ -1132,7 +1132,7 @@ function vAgenda(){
   const tabs=`<div class="tabs">${[['cal','Calendário'],['lista','Lista'],['kanban','Kanban']].map(([v,l])=>`<button class="${a.vis===v?'active':''}" data-a="agvis" data-id="${v}">${l}</button>`).join('')}</div>`;
   const flt=`<div class="tb"><button class="ok" data-a="new" data-t="agenda_eventos">+ Novo compromisso</button><button class="sec2" data-a="csv" data-t="agenda_eventos">Exportar CSV</button><button class="sec2" data-a="googleCalendarExport">Exportar para Google Calendar (.ics)</button><button class="sec2" data-a="googleCalendarHelp">Como usar o Google Agenda</button><label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" data-agg ${localStorage.getItem('ado_ag_google')==='1'?'checked':''} style="width:auto"> Abrir no Google Agenda ao salvar</label>
    <select data-agf="o"><option value="">Todas as obras</option>${S.db.obras.map(o=>op(o.id,o.nome,a.o)).join('')}</select><select data-agf="t"><option value="">Todos os tipos</option>${AG_T.map(t=>op(t,t,a.t)).join('')}</select>
-   <select data-agf="s"><option value="">Todas as situações</option>${AG_S.map(t=>op(t,t,a.s)).join('')}</select><input data-agf="q" placeholder="Buscar título, responsável, local…" value="${esc(a.q)}"></div>`;
+   <select data-agf="dono"><option value="me" ${a.dono==='me'?'selected':''}>Minha agenda</option><option value="" ${a.dono===''?'selected':''}>Toda a equipe</option></select><select data-agf="s"><option value="">Todas as situações</option>${AG_S.map(t=>op(t,t,a.s)).join('')}</select><input data-agf="q" placeholder="Buscar título, responsável, local…" value="${esc(a.q)}"></div>`;
   const rs=agRows(),chip=x=>`<div data-a="edit" data-t="agenda_eventos" data-id="${x.id}" title="${esc(x.titulo)}" style="cursor:pointer;margin-top:2px;padding:2px 5px;border-radius:5px;font-size:11px;background:${agCor(x.tipo)};color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><a href="${gcalUrl(x)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Adicionar ao Google Agenda" style="float:right;text-decoration:none;margin-left:4px">📅</a>${esc(hh(x.hora_inicio)?hh(x.hora_inicio)+' ':'')}${esc(x.titulo)}</div>`;
   let body='';
   if(a.vis==='cal'){
@@ -1144,7 +1144,7 @@ function vAgenda(){
   }else if(a.vis==='lista'){
     body=tbl(['Data','Hora','Título','Tipo','Obra','Responsável','Local','Situação','Ações'],rs.map(x=>`<tr><td>${esc(agIni(x))}${agFim(x)!==agIni(x)?' → '+esc(agFim(x)):''}</td><td>${esc(hh(x.hora_inicio))}${hh(x.hora_fim)?'–'+esc(hh(x.hora_fim)):''}</td><td>${esc(x.titulo)}</td><td>${esc(x.tipo)}</td><td>${esc(ob(x.obra_id))}</td><td>${esc(x.responsavel)}</td><td>${esc(x.local)}</td><td>${esc(x.status)}</td><td>${btns('agenda_eventos',x.id,gLink(x)+' ')}</td></tr>`).join(''));
   }else body=`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">${AG_S.map(sv=>`<div><b>${sv} (${rs.filter(x=>(x.status||'Pendente')===sv).length})</b>${rs.filter(x=>(x.status||'Pendente')===sv).map(x=>`<div class="card" style="margin:6px 0;padding:8px;border-left:4px solid ${agCor(x.tipo)}"><div data-a="edit" data-t="agenda_eventos" data-id="${x.id}" style="cursor:pointer"><b>${esc(x.titulo)}</b> ${gLink(x)}<div style="font-size:11px;color:var(--mut)">${esc(agIni(x))} ${esc(hh(x.hora_inicio))} · ${esc(ob(x.obra_id))}</div></div></div>`).join('')}</div>`).join('')}</div>`;
-  return (S.warn&&S.warn.includes('agenda')?`<div class="card" style="border-color:#ef4444">⚠ Não foi possível ler: ${esc(S.warn)}</div>`:'')+k+`<div class="card">${tabs}${flt}${body}</div>`+`<div class="card"><h3>Google Calendar</h3><p class="muted"><b>Jeito mais fácil:</b> clique em <b>📅 Google</b> em qualquer compromisso (calendário, lista ou kanban). O Google Agenda abre com tudo preenchido e você só confirma em <i>Salvar</i>. Marque “Abrir no Google Agenda ao salvar” para isso acontecer assim que você criar um compromisso. Para enviar vários de uma vez, use o arquivo .ics.</p></div>`;
+  return (S.warn&&S.warn.includes('agenda')?`<div class="card" style="border-color:#ef4444">⚠ Não foi possível ler: ${esc(S.warn)}</div>`:'')+k+`<div class="card">${tabs}${flt}${body}</div>`+googleCard();
 }
 
 /* ---------- Pagamento de Produção ---------- */
@@ -1676,6 +1676,74 @@ function googleCalendarExport(){
  lines.push('END:VCALENDAR');dl('Agenda_de_Obras_'+(O()?.nome||'Obra').replace(/[^a-z0-9_-]+/gi,'_')+'.ics',lines.join('\r\n'),'text/calendar');
  alert('Arquivo .ics criado. No Google Agenda: Configurações → Importar e exportar → Importar, e selecione o arquivo.');
 }
+
+/* ---------- Google Agenda por usuário (v2.6.0) ----------
+   Cada login conecta a própria conta Google (OAuth no navegador, escopo
+   Calendar). Eventos importados ganham dono_id do usuário; só eventos do
+   próprio usuário são enviados ao Google dele. Client ID (público) fica em
+   painel_config.google_client_id, salvo pelo administrador. */
+const googleClientId=()=>String((S.db.painel_config||[]).find(c=>c.chave==='google_client_id')?.valor||'').trim();
+const minhaConexao=()=>{const me=ADOAccess.me?.();return (S.db.google_agenda_conexoes||[]).find(c=>c.user_id===me?.id)||null;};
+function googleCard(){
+  const cid=googleClientId(),con=minhaConexao(),admin=ADOAccess.isAdmin();
+  return `<div class="card"><h3 style="margin-top:0">Google Agenda (sua conta)</h3>
+  ${con?`<p class="muted">Conectado como <b>${esc(con.email||'')}</b> · agenda <b>${esc(con.calendar_nome||con.calendar_id||'principal')}</b>. A sincronização é só dos seus compromissos.</p>`:`<p class="muted">Conecte sua conta Google para sincronizar seus compromissos nos dois sentidos. Cada usuário conecta a própria conta; gestores não compartilham agenda.</p>`}
+  ${!cid?`<p class="muted">Falta o Client ID do Google Cloud${admin?' — cole abaixo e salve':' — peça ao administrador'}.</p>`:''}
+  <div class="tb"><button class="ok" data-a="googleConnect">${con?'Reconectar Google Agenda':'Conectar Google Agenda'}</button><button class="sec2" data-a="googleSync">Sincronizar agora</button>
+  ${admin?`<input id="googleClientId" placeholder="Client ID do Google Cloud (…apps.googleusercontent.com)" value="${esc(cid)}" style="flex:1;min-width:260px"><button class="sec2" data-a="googleClientSave">Salvar Client ID</button>`:''}</div>
+  <p class="muted">Ao sincronizar: compromissos novos do seu Google entram no painel como seus; compromissos seus do painel vão para o seu Google. Exclusões ainda não propagam.</p></div>`;
+}
+let _gisToken=null;
+function loadGIS(){return new Promise((res,rej)=>{if(window.google?.accounts?.oauth2)return res();const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.onload=res;sc.onerror=()=>rej(new Error('Não foi possível carregar o login do Google.'));document.head.append(sc);});}
+async function googleToken(prompt='consent'){
+  const cid=googleClientId();if(!cid)throw new Error('Client ID do Google não configurado. O administrador precisa salvar o Client ID na Agenda.');
+  await loadGIS();
+  return new Promise((res,rej)=>{const tc=google.accounts.oauth2.initTokenClient({client_id:cid,scope:'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly',callback:r=>{if(r.error)return rej(new Error('Google: '+r.error));_gisToken=r.access_token;res(r.access_token);},error_callback:e=>rej(new Error('Google: '+(e?.message||e?.type||'falha no login')))});tc.requestAccessToken({prompt});});
+}
+async function gFetch(path,opts={}){const r=await fetch('https://www.googleapis.com/calendar/v3'+path,{...opts,headers:{Authorization:'Bearer '+_gisToken,'Content-Type':'application/json',...(opts.headers||{})}});if(!r.ok)throw new Error('Google Agenda ('+r.status+'): '+(await r.text()).slice(0,200));return r.status===204?null:r.json();}
+async function googleConnect(){
+  await googleToken('consent');
+  const me=ADOAccess.me(),list=await gFetch('/users/me/calendarList'),cals=list.items||[];
+  const atual=minhaConexao();let cal=cals.find(c=>c.id===atual?.calendar_id)||cals.find(c=>c.primary)||cals[0];
+  if(!cal)throw new Error('Nenhuma agenda encontrada na conta Google.');
+  const row={user_id:me.id,email:cal.id,calendar_id:cal.id,calendar_nome:cal.summary||cal.id,atualizado_em:new Date().toISOString()};
+  const{error}=await sb.from('google_agenda_conexoes').upsert(row);if(error)throw new Error(error.message);
+  await loadAll();render();alert('Google Agenda conectado: '+row.calendar_nome+'. Use “Sincronizar agora”.');
+}
+const gEvBody=x=>{const ini=agIni(x),fim=agFim(x),hi=hh(x.hora_inicio),hf=hh(x.hora_fim);
+  const start=hi?{dateTime:ini+'T'+hi+':00',timeZone:'America/Sao_Paulo'}:{date:ini};
+  let end;if(hf)end={dateTime:fim+'T'+hf+':00',timeZone:'America/Sao_Paulo'};else if(hi){const h=String((+hi.slice(0,2)+1)%24).padStart(2,'0');end={dateTime:fim+'T'+h+hi.slice(2)+':00',timeZone:'America/Sao_Paulo'};}else{const d=new Date(fim+'T12:00:00');d.setDate(d.getDate()+1);end={date:d.toISOString().slice(0,10)};}
+  const ob=S.db.obras.find(o=>o.id===x.obra_id);
+  return{summary:x.titulo||'Compromisso',location:x.local||ob?.endereco||'',description:[x.tipo,ob?.nome,x.responsavel&&'Responsável: '+x.responsavel,x.observacoes].filter(Boolean).join('\n'),start,end};};
+async function googleSync(){
+  const con=minhaConexao();if(!con)throw new Error('Conecte seu Google Agenda primeiro.');
+  await googleToken('');
+  const me=ADOAccess.me(),cal=encodeURIComponent(con.calendar_id);
+  const tMin=new Date(Date.now()-30*864e5).toISOString(),tMax=new Date(Date.now()+180*864e5).toISOString();
+  const list=await gFetch(`/calendars/${cal}/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=${encodeURIComponent(tMin)}&timeMax=${encodeURIComponent(tMax)}`);
+  let imp=0,env=0;
+  for(const ev of list.items||[]){
+    if(!ev.id)continue;
+    const ini=String(ev.start?.dateTime||ev.start?.date||'').slice(0,10);if(!ini)continue;
+    const fim=String(ev.end?.dateTime||ev.end?.date||ini).slice(0,10);
+    const exist=(S.db.agenda_eventos||[]).find(x=>x.google_event_id===ev.id&&x.dono_id===me.id);
+    const row={...(exist||{}),id:exist?.id||uid(),titulo:ev.summary||'(sem título)',tipo:exist?.tipo||'Outro',status:ev.status==='cancelled'?'Cancelado':(exist?.status||'Pendente'),data_inicio:ini,data_fim:fim,hora_inicio:ev.start?.dateTime?ev.start.dateTime.slice(11,16):null,hora_fim:ev.end?.dateTime?ev.end.dateTime.slice(11,16):null,local:ev.location||exist?.local||null,observacoes:ev.description||exist?.observacoes||null,obra_id:exist?.obra_id||null,dono_id:me.id,dono_email:me.email,origem:'google',google_event_id:ev.id,google_calendar_id:con.calendar_id,google_etag:ev.etag||null,google_synced_at:new Date().toISOString()};
+    await save('agenda_eventos',row);imp++;
+  }
+  for(const x of (S.db.agenda_eventos||[]).filter(x=>x.dono_id===me.id&&x.status!=='Cancelado')){
+    if(x.google_event_id&&x.google_synced_at&&String(x.updated_at||'')<=String(x.google_synced_at))continue;
+    const body=gEvBody(x);
+    const ev=x.google_event_id?await gFetch(`/calendars/${cal}/events/${encodeURIComponent(x.google_event_id)}`,{method:'PATCH',body:JSON.stringify(body)}):await gFetch(`/calendars/${cal}/events`,{method:'POST',body:JSON.stringify(body)});
+    await save('agenda_eventos',{...x,google_event_id:ev.id,google_calendar_id:con.calendar_id,google_etag:ev.etag||null,google_synced_at:new Date().toISOString()});env++;
+  }
+  await loadAll();render();alert(`Sincronização concluída: ${imp} compromisso(s) do Google conferidos, ${env} enviado(s)/atualizado(s) no Google.`);
+}
+async function googleClientSave(){
+  const v=document.getElementById('googleClientId')?.value.trim();if(!v)throw new Error('Cole o Client ID.');
+  const{error}=await sb.from('painel_config').upsert({chave:'google_client_id',valor:v,atualizado_em:new Date().toISOString()});if(error)throw new Error(error.message);
+  await loadAll();render();alert('Client ID salvo. Agora cada usuário pode conectar a própria conta Google.');
+}
+
 function googleCalendarHelp(){
  openModal('Como usar o Google Agenda',`<p><b>1) Um compromisso:</b> clique em <b>📅 Google</b> no compromisso. O Google Agenda abre com título, data, hora, local e detalhes preenchidos; confirme em <i>Salvar</i>.</p><p><b>2) Automático:</b> marque “Abrir no Google Agenda ao salvar” na barra da Agenda. Ao criar um novo compromisso, a janela do Google abre sozinha.</p><p><b>3) Vários de uma vez:</b> “Exportar para Google Calendar (.ics)” e importe o arquivo em Configurações → Importar e exportar.</p><p class="muted">Não é preciso criar chave nem configurar servidor. Faça login no Google no mesmo navegador. Sincronização automática nos dois sentidos exigiria um projeto no Google Cloud com OAuth e um servidor seguro, e não funciona com o painel aberto como arquivo.</p>`);
 }
@@ -1870,7 +1938,7 @@ const A={
  diaryPrint:()=>diaryPrint(),
   diaryPdf:()=>diarySavePdf(),
  weatherFetch:async()=>{try{await weatherFetch()}catch(err){S.weather={...(S.weather||{}),city:$('#weatherCity')?.value||'',result:'<p style=\"color:#fca5a5\">Falha ao consultar previsão. Verifique a cidade e a conexão com a internet.</p>'};render();throw err}},
- googleCalendarExport:()=>googleCalendarExport(),
+ googleCalendarExport:()=>googleCalendarExport(),googleConnect:async()=>{try{await googleConnect()}catch(e){alert('Falha: '+e.message)}},googleSync:async()=>{try{await googleSync()}catch(e){alert('Falha: '+e.message)}},googleClientSave:async()=>{try{await googleClientSave()}catch(e){alert('Falha: '+e.message)}},
  googleCalendarHelp:()=>googleCalendarHelp(),
  saveCfg:()=>{throw new Error('Conexão nativa bloqueada.');},
  accessAdmin:()=>ADOAccess.admin(),accessLogout:()=>ADOAccess.logout(),bulkDelete:()=>ADOAccess.bulkDelete(),
