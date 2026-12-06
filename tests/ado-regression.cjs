@@ -185,6 +185,7 @@ ok('FORMS registra clientes com clientePre',()=>assert.ok(html.includes("cliente
 ok('Formulario de obra usa select de cliente com + Novo cliente',()=>assert.ok(html.includes("clienteOptions(row?.cliente_id)")&&html.includes("'+ Novo cliente'")));
 ok('Versao 2.4.0 no painel e no package.json',()=>{assert.ok(html.includes('Versão 2.4.0'));assert.equal(JSON.parse(fs.readFileSync(require('node:path').join(__dirname,'..','package.json'),'utf8')).version,'2.4.0');});
 ok('Migracao 001_clientes.sql existe com seed Jardins + restrict',()=>{const mig=fs.readFileSync(require('node:path').join(__dirname,'..','supabase/migrations/001_clientes.sql'),'utf8');assert.ok(mig.includes('48211040000109')&&mig.includes('on delete restrict')&&mig.includes('clientes_documento_unique')&&mig.includes('Jardins Medical - P09125')&&mig.includes('documento pendente'));});
+ok('Migracao 003 adiciona colunas que o formulario de clientes envia',()=>{const mig=fs.readFileSync(require('node:path').join(__dirname,'..','supabase/migrations/003_clientes_colunas.sql'),'utf8');for(const c of['nome_fantasia','tipo_documento','contato_nome','contato_telefone','contato_email','bairro','criado_em','atualizado_em'])assert.ok(mig.includes('add column if not exists '+c),c);});
 
 // --- v2.4.0 (M1-M12): Centro de Custos / Pagamento de Produção ---
 // M1: um lançamento tem um único centro de custo; categoria em texto não agrupa
